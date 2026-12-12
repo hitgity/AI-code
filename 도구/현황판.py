@@ -806,6 +806,12 @@ def build(example=False):
     html = open(TEMPLATE, encoding="utf-8").read()
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     html = html.replace("/*DATA*/null", payload, 1)
+    try:  # 업무 흐름 지도를 현황판 안에도 넣어 둔다(현황판 파일만 따로 열어도 지도가 보이게)
+        map_html = mod.render()[0] if mod else ""
+    except Exception as e:
+        map_html = ""
+        sys.stderr.write(f"지도 넣기 실패: {e}\n")
+    html = html.replace("/*MAP*/null", json.dumps(map_html, ensure_ascii=False).replace("</", "<\\/") if map_html else "null", 1)
     os.makedirs(WORK, exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         f.write(html)

@@ -90,7 +90,7 @@ $("#lanes").innerHTML = D.phases.map(ph => {
     ${i ? '<div class="arrow">›</div>' : ""}
     <article class="step ${s.approve && s.approve !== "-" ? "gate" : ""}">
       <div class="step-head"><span class="num">${s.n}</span><h3>${esc(s.name)}</h3></div>
-      <div class="chips">${s.where.split(/\s*[\/,]\s*/).filter(Boolean).map(w => `<span class="chip ${sysClass(w)}">${esc(w)}</span>`).join("")}</div>
+      <div class="chips">${s.where.split(/\s+\/\s+|\s*,\s*/).filter(Boolean).map(w => `<span class="chip ${sysClass(w)}">${esc(w)}</span>`).join("")}</div>
       <div class="meta"><b>먼저:</b> ${esc(s.needs || "-")}${s.rule && s.rule !== "-" ? ` · <b>마감:</b> ${esc(s.rule)}` : ""}${s.card ? ` · <b>카드:</b> ${esc(s.card)}` : ""}</div>
       <div class="ai">${esc(s.ai)}</div>
       ${s.approve && s.approve !== "-" ? `<div><span class="lock">승인</span> <span class="meta">${esc(s.approve)}</span></div>` : ""}

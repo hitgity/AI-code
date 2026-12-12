@@ -123,11 +123,16 @@ def load_flow():
             "contracts": contracts}
 
 
-def build():
+def render():
+    """지도 HTML 글(파일로 쓰지 않음). 현황판이 이걸 안에 넣어 두어, 현황판 파일 하나만 있어도 지도가 열린다."""
     data = load_flow()
     data["updated"] = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
     html = open(TEMPLATE, encoding="utf-8").read()
-    html = html.replace("/*DATA*/null", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"), 1)
+    return html.replace("/*DATA*/null", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"), 1), data
+
+
+def build():
+    html, data = render()
     os.makedirs(WORK, exist_ok=True)
     out = os.path.join(WORK, "프로세스지도.html")
     with open(out, "w", encoding="utf-8") as f:

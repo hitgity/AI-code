@@ -221,10 +221,14 @@
 <body>
 <header>
   <div class="brand">AI 사무팀 현황판<small>유니콘SA 아웃바운드 · 건별 체크리스트(유니콘SA 계약 DOOR/FULL UNPACKING · 파트너 노미 DOOR TO PORT)</small></div>
-  <div class="meta"><span id="meta"></span><br><a href="프로세스지도.html">업무 흐름 지도 보기 ›</a></div>
+  <div class="meta"><span id="meta"></span><br><a href="프로세스지도.html" class="maplink">업무 흐름 지도 보기 ›</a></div>
 </header>
 <section class="summary" id="summary"></section>
 <main>
+  <section class="panel" id="mapBox" hidden>
+    <h2>업무 흐름 지도 <span class="sub">업무카드 표를 그대로 그린 것 · 15개 업무 · 갈래 · 특이사항</span><button id="mapClose" style="margin-left:auto">닫기</button></h2>
+    <iframe id="mapFrame" title="업무 흐름 지도" style="display:block;width:100%;height:1400px;border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>
+  </section>
   <section class="panel" id="officeBox">
     <h2>사무실 <span class="sub">직원들이 걸어가서 일을 주고받아요 · 머리 위 말풍선 = 지금 하는 일</span></h2>
     <div class="office-grid">
@@ -450,7 +454,7 @@ function renderForm(){
     const [label, cls] = PILL[it.state] || PILL.todo;
     const u = it.urg && URG[it.urg] && it.state !== "done" ? ` u-${it.urg}` : "";
     return ph + `<tr><td class="num">${it.n}</td>
-      <td>${esc(it.name)}${it.gate ? '<span class="tag gate">승인</span>' : ""}${it.ex ? `<a class="tag ex" href="프로세스지도.html" title="업무 흐름 지도에서 예외 보기">주의 ${it.ex}</a>` : ""}${it.memo ? `<div class="memo">${esc(it.memo)}</div>` : ""}</td>
+      <td>${esc(it.name)}${it.gate ? '<span class="tag gate">승인</span>' : ""}${it.ex ? `<a class="tag ex maplink" href="프로세스지도.html" title="업무 흐름 지도에서 예외 보기">주의 ${it.ex}</a>` : ""}${it.memo ? `<div class="memo">${esc(it.memo)}</div>` : ""}</td>
       <td><span class="pill ${cls}">${label}</span>${it.state === "done" && it.done ? `<div class="auto m-only">${esc(it.done)}</div>` : ""}</td>
       <td>${it.state === "na" || it.state === "opt" ? "" : `<span class="pill ${u ? u : ""}" style="padding:0 6px">${esc(it.due || "")}</span>${it.auto && it.due ? ' <span class="auto">자동</span>' : ""}${u ? `<div class="auto" style="color:#b23c18">${URG[it.urg]}</div>` : ""}`}</td>
       <td>${esc(it.done || "")}</td></tr>`;
@@ -499,7 +503,22 @@ async function copy(text){
   toast(`"${text.trim()}" 복사됨 — 대화창에 붙여 넣으세요`);
 }
 function pick(i){ sel = i; renderGrid(); renderForm(); document.getElementById("formBox").scrollIntoView({behavior:"smooth", block:"start"}); }
+/* 업무 흐름 지도: 현황판 안에 넣어 둔 지도를 연다(지도가 안 들어 있으면 같은 폴더의 프로세스지도.html로) */
+const MAP_HTML = /*MAP*/null;
+function openMap(scroll = true){
+  const box = $("#mapBox"), fr = $("#mapFrame");
+  if (!fr.srcdoc){
+    fr.onload = () => { try { fr.style.height = Math.max(600, fr.contentDocument.documentElement.scrollHeight + 24) + "px"; } catch(err){} };
+    fr.srcdoc = MAP_HTML;
+  }
+  box.hidden = false;
+  try { history.replaceState(null, "", "#map"); } catch(err){}
+  if (scroll) box.scrollIntoView({behavior:"smooth", block:"start"});
+}
+$("#mapClose").addEventListener("click", () => { $("#mapBox").hidden = true; try { history.replaceState(null, "", location.pathname + location.search); } catch(err){} });
+if (MAP_HTML && location.hash === "#map") openMap(false);
 document.addEventListener("click", e => {
+  const ml = e.target.closest("a.maplink"); if (ml && MAP_HTML){ e.preventDefault(); return openMap(); }
   const b = e.target.closest("[data-copy]"); if (b) return copy(b.dataset.copy);
   const g = e.target.closest("[data-go]"); if (g) return document.getElementById(g.dataset.go).scrollIntoView({behavior:"smooth", block:"start"});
   const r = e.target.closest("[data-case]"); if (r) return pick(+r.dataset.case);
