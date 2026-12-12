@@ -114,28 +114,128 @@ def load_jobs():
     return jobs
 
 
-# ---------- 아웃바운드 건 ----------
-CASE_KEYS = {"서류마감": "서류마감", "반입마감": "반입마감", "ETD": "ETD", "이사": "이사일"}
+# ---------- 아웃바운드 건 (회사 체크리스트 15개 업무) ----------
+WEEK = "월화수목금토일"
+STATE = {"완료": "done", "진행": "doing", "예정": "todo", "": "todo", "해당없음": "na", "해당 없음": "na", "보류": "hold"}
+SCHED_KEYS = ("이사", "상차", "서류마감", "반입마감", "ETD", "ETA")
 
 
-def parse_case(path):
+def load_flow():
+    """업무카드(흐름·특이사항)를 프로세스지도.py와 같은 방법으로 읽는다."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("지도", os.path.join(ROOT, "도구", "프로세스지도.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod, mod.load_flow()
+    except Exception as e:
+        sys.stderr.write(f"흐름 카드 읽기 실패: {e}\n")
+        return None, {"steps": [], "phases": []}
+
+
+def parse_date(text, today):
+    """'12/16', '12/16 10:00', '2026-12-16' → (날짜, 'HH:MM' 또는 '')"""
+    if not text:
+        return None, ""
+    t = re.search(r"(\d{1,2}):(\d{2})", text)
+    tm = f"{int(t.group(1)):02d}:{t.group(2)}" if t else ""
+    try:
+        m = re.search(r"(\d{4})[-./](\d{1,2})[-./](\d{1,2})", text)
+        if m:
+            return dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3))), tm
+        m = re.search(r"(\d{1,2})\s*/\s*(\d{1,2})", text)
+        if m:
+            d = dt.date(today.year, int(m.group(1)), int(m.group(2)))
+            if (d - today).days < -180:
+                d = d.replace(year=today.year + 1)
+            elif (d - today).days > 180:
+                d = d.replace(year=today.year - 1)
+            return d, tm
+    except ValueError:
+        pass
+    return None, ""
+
+
+def rule_due(rule, sched):
+    """흐름 카드의 마감 기준('서류마감', 'ETD 전', 'ETD+1 10:00', 'ETA 후')으로 마감일 계산."""
+    m = re.search(r"(서류마감|반입마감|ETD|ETA|이사|상차)\s*([+-]\s*\d+)?", rule or "")
+    if not m or m.group(1) not in sched:
+        return None, ""
+    d, tm = sched[m.group(1)]
+    if m.group(2):
+        d = d + dt.timedelta(days=int(m.group(2).replace(" ", "")))
+        tm = ""
+    t = re.search(r"\d{1,2}:\d{2}", rule)
+    return d, (t.group(0) if t else tm)
+
+
+def fmt(d, tm=""):
+    return (f"{d.month}/{d.day}({WEEK[d.weekday()]})" + (f" {tm}" if tm else "")) if d else ""
+
+
+def compute_case(raw, flow, today):
+    """raw = {title, fields, sched{이름: 글}, items{번호: {status, due, done, memo}}} → 화면용 자료"""
+    sched = {}
+    for name, text in raw["sched"].items():
+        for key in SCHED_KEYS:
+            if name.startswith(key):
+                d, tm = parse_date(text, today)
+                if d:
+                    sched[key] = (d, tm)
+    items = []
+    for st in flow["steps"]:
+        it = raw["items"].get(st["n"], {})
+        status = (it.get("status") or "").strip()
+        state = STATE.get(status, "todo")
+        d, tm = parse_date(it.get("due", ""), today)
+        auto = False
+        if not d and state not in ("done", "na"):
+            d, tm = rule_due(st.get("rule"), sched)
+            auto = bool(d)
+        done_d, done_tm = parse_date(it.get("done", ""), today)
+        urg = ""
+        if d and state not in ("done", "na"):
+            diff = (d - today).days
+            urg = "over" if diff < 0 else "today" if diff == 0 else "tomorrow" if diff == 1 else "soon" if diff <= 3 else ""
+        items.append({"n": st["n"], "short": st["short"], "name": st["name"], "phase": st["phase"],
+                      "state": state, "status": status or "예정", "due": fmt(d, tm), "auto": auto, "urg": urg,
+                      "dueKey": d.isoformat() if d else "", "done": fmt(done_d, done_tm) or it.get("done", ""),
+                      "memo": it.get("memo", ""), "gate": st.get("approve", "") not in ("", "-"), "ex": len(st.get("ex", []))})
+    live = [i for i in items if i["state"] != "na"]
+    nxt = next((i for i in items if i["state"] in ("todo", "doing", "hold")), None)
+    open_due = sorted([i for i in items if i["dueKey"] and i["state"] not in ("done", "na")], key=lambda i: i["dueKey"])
+    return {"title": raw["title"], "fields": raw["fields"], "items": items,
+            "done": sum(1 for i in live if i["state"] == "done"), "total": len(live),
+            "next": f"{nxt['n']} {nxt['short']}" if nxt else "모두 완료",
+            "nearest": f"{open_due[0]['short']} {open_due[0]['due']}" if open_due else "",
+            "over": sum(1 for i in items if i["urg"] == "over"),
+            "sched": [f"{k} {fmt(*sched[k])}" for k in ("이사", "서류마감", "ETD", "ETA") if k in sched]}
+
+
+def parse_case_file(path):
     text = open(path, encoding="utf-8").read()
     m = re.search(r"^# 건:\s*(.*)$", text, re.M)
     title = m.group(1).strip() if m else os.path.basename(path)[:-3]
-    steps = re.findall(r"^- \[( |x|X)\] (\d+) (.+)$", text, re.M)
-    done = sum(1 for c, _, _ in steps if c.lower() == "x")
-    nxt = next((f"{n} {label.split('(')[0].strip()}" for c, n, label in steps if c == " "), "모두 완료")
-    sched = []
+    fields = {}
+    for key in ("이름", "포장날짜", "계약", "운송", "부킹 방식", "파트너사", "부킹번호(BKG)", "배 이름·항차"):
+        fm = re.search(rf"^- {re.escape(key)}:\s*(.*)$", text, re.M)
+        if fm and fm.group(1).strip():
+            fields[key.split("(")[0]] = fm.group(1).strip()
+    sched = {}
     for line in section(text, "일정").splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) >= 2 and cells[1] and not set(cells[1]) <= {"-"}:
-            for key, label in CASE_KEYS.items():
-                if cells[0].startswith(key):
-                    sched.append(f"{label} {cells[1]}")
-    return {"title": title, "done": done, "total": len(steps) or 13, "next": nxt, "sched": sched}
+        if len(cells) >= 2 and cells[1] and not set(cells[1]) <= {"-"} and cells[0] != "항목":
+            sched[cells[0]] = cells[1]
+    items = {}
+    for line in section(text, "업무").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) >= 5 and cells[0].isdigit():
+            items[int(cells[0])] = {"status": cells[2], "due": cells[3], "done": cells[4],
+                                    "memo": cells[5] if len(cells) > 5 else ""}
+    return {"title": title, "fields": fields, "sched": sched, "items": items}
 
 
-def load_cases():
+def load_cases(flow, today):
     d = os.path.join(WORK, "건")
     if not os.path.isdir(d):
         return []
@@ -143,10 +243,38 @@ def load_cases():
     for name in sorted(os.listdir(d)):
         if name.endswith(".md") and not name.startswith("_"):
             try:
-                out.append(parse_case(os.path.join(d, name)))
+                out.append(compute_case(parse_case_file(os.path.join(d, name)), flow, today))
             except Exception as e:
-                out.append({"title": f"{name} (읽기 실패: {e})", "done": 0, "total": 13, "next": "", "sched": []})
+                out.append({"title": f"{name} (읽기 실패: {e})", "fields": {}, "items": [], "done": 0,
+                            "total": 0, "next": "", "nearest": "", "over": 0, "sched": []})
     return out
+
+
+def sample_cases(flow, today):
+    def s(k, tm=""):
+        d = today + dt.timedelta(days=k)
+        return f"{d.month}/{d.day}" + (f" {tm}" if tm else "")
+    done = lambda k: {"status": "완료", "done": s(k)}
+    raws = [
+        {"title": "HONG GILDONG — MEXICO CITY",
+         "fields": {"이름": "HONG GILDONG", "포장날짜": s(-5), "운송": "FCL 20FT", "부킹 방식": "선사 직접(HMM)", "파트너사": "PANTRANS"},
+         "sched": {"이사(출고)일": s(-5), "서류마감(DOC CLS)": s(-4, "10:00"), "ETD": s(-1), "ETA": s(29)},
+         "items": {1: done(-12), 2: {"status": "해당없음"}, 3: done(-10), 4: done(-5), 5: done(-4), 6: done(-4),
+                   7: done(-4), 8: done(-3), 9: done(-2), 10: {"status": "진행", "memo": "인보이스 출력, 지결 정리 중"},
+                   14: {"status": "해당없음"}, 15: {"status": "진행", "memo": "PL 업로드 승인 대기"}}},
+        {"title": "KIM CHEOLSU — GDANSK",
+         "fields": {"이름": "KIM CHEOLSU", "포장날짜": s(3), "운송": "FCL 20FT", "부킹 방식": "포워더", "파트너사": "(유럽 파트너)"},
+         "sched": {"이사(출고)일": s(3), "서류마감(DOC CLS)": s(4, "10:00"), "ETD": s(10), "ETA": s(55)},
+         "items": {1: done(-3), 2: {"status": "해당없음"}, 3: {"status": "진행", "memo": "부킹 확정 대기, 오더장 초안 있음"},
+                   7: {"status": "진행", "memo": "보험 품목 검토 중"}}},
+        {"title": "LEE YOUNGHEE — CHENNAI",
+         "fields": {"이름": "LEE YOUNGHEE", "포장날짜": s(-8), "운송": "FCL 20FT", "부킹 방식": "포워더", "파트너사": "JOY LOGISTICS"},
+         "sched": {"이사(출고)일": s(-8), "서류마감(DOC CLS)": s(-7, "10:00"), "ETD": s(-3), "ETA": s(22)},
+         "items": {1: done(-15), 2: {"status": "해당없음"}, 3: done(-14), 4: done(-8), 5: done(-7), 6: done(-7),
+                   7: done(-7), 8: done(-6), 9: {"status": "진행", "memo": "파트너 회신 없음 → 리마인드 초안"},
+                   10: done(-2), 11: {"status": "진행"}, 14: {"status": "해당없음"}}},
+    ]
+    return [compute_case(r, flow, today) for r in raws]
 
 
 # ---------- 활동 기록 ----------
@@ -257,22 +385,19 @@ def sample():
                                   (4, "worker", "start", "1212-3 부킹 메일"), (2, "reviewer", "start", "1212-2 판정 근거 대조")]:
         events.append({"t": (t - dt.timedelta(minutes=mins)).isoformat(timespec="seconds"),
                        "who": who, "what": what, "text": text.replace("1212", f"{t:%m%d}")})
-    cases = [
-        {"title": "HONG GILDONG — MEXICO CITY", "done": 9, "total": 13, "next": "10 선사 비용 지불",
-         "sched": ["서류마감 12/16 10:00", "ETD 12/20"]},
-        {"title": "KIM CHEOLSU — GDANSK", "done": 2, "total": 13, "next": "3 윈사비스 부킹정보 입력",
-         "sched": ["이사일 12/22", "서류마감 12/23 10:00"]},
-    ]
-    return jobs, events, cases
+    return jobs, events
 
 
 # ---------- 만들기 ----------
 def build(example=False):
+    mod, flow = load_flow()
+    today = now().date()
     if example:
-        jobs, events, cases = sample()
+        jobs, events = sample()
+        cases = sample_cases(flow, today)
         out = os.path.join(WORK, "현황판_예시.html")
     else:
-        jobs, events, cases = load_jobs(), load_events(), load_cases()
+        jobs, events, cases = load_jobs(), load_events(), load_cases(flow, today)
         out = os.path.join(WORK, "현황판.html")
     data = {
         "updated": now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -286,6 +411,14 @@ def build(example=False):
                    for e in reversed(events[-20:])],
         "stages": STAGES,
         "cases": cases,
+        "today": fmt(today),
+        "flow": [{"n": s["n"], "short": s["short"], "name": s["name"], "phase": s["phase"],
+                  "gate": s["approve"] not in ("", "-"), "rule": s["rule"]} for s in flow["steps"]],
+        "phases": flow.get("phases", []),
+        "dueList": sorted([{"case": c["title"], "n": i["n"], "short": i["short"], "due": i["due"], "urg": i["urg"],
+                            "key": i["dueKey"], "auto": i["auto"], "status": i["status"]}
+                           for c in cases for i in c["items"] if i["urg"] in ("over", "today", "tomorrow")],
+                          key=lambda x: x["key"]),
     }
     html = open(TEMPLATE, encoding="utf-8").read()
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
@@ -294,11 +427,8 @@ def build(example=False):
     with open(out, "w", encoding="utf-8") as f:
         f.write(html)
     try:  # 프로세스 지도도 같이 갱신(업무카드가 바뀌었을 수 있음)
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("지도", os.path.join(ROOT, "도구", "프로세스지도.py"))
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        mod.build()
+        if mod:
+            mod.build()
     except Exception as e:
         sys.stderr.write(f"프로세스 지도 갱신 실패: {e}\n")
     return out

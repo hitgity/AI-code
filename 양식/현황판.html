@@ -7,186 +7,303 @@
 <style>
   :root{
     --bg:#f2eee5; --surface:#fffdf8; --ink:#1d2433; --muted:#6b6f7a; --line:#e3dccf;
-    --coral:#e4572e; --coral-soft:#fde5dc; --navy:#2b4c7e; --teal:#1f8a7a; --amber:#d38a22; --plum:#7b4b94; --green:#3d8b57;
+    --coral:#e4572e; --coral-soft:#fde5dc; --navy:#2b4c7e; --teal:#1f8a7a; --amber:#d38a22; --amber-soft:#fdf0d9;
+    --plum:#7b4b94; --green:#3d8b57; --green-soft:#e3f1e7; --blue-soft:#e6eef8;
     --font:"Pretendard","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;
   }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--font);-webkit-font-smoothing:antialiased}
-  header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 20px;padding:22px 28px 6px}
-  .brand{font-size:24px;font-weight:800;letter-spacing:-.02em}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+  a{color:var(--navy);font-weight:700}
+  header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 20px;padding:20px 24px 6px}
+  .brand{font-size:23px;font-weight:800;letter-spacing:-.02em}
   .brand small{display:block;font-size:13px;font-weight:600;color:var(--muted);letter-spacing:0}
   .meta{color:var(--muted);font-size:13px;text-align:right}
   .flag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:#ece6f3;color:var(--plum);font-weight:700}
-  .summary{display:flex;flex-wrap:wrap;gap:10px;padding:10px 28px 4px}
-  .chip{display:flex;align-items:baseline;gap:8px;padding:10px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
-  .chip b{font-size:26px;line-height:1;font-weight:800}
+  .summary{display:flex;flex-wrap:wrap;gap:10px;padding:8px 24px 4px}
+  .chip{display:flex;align-items:baseline;gap:8px;padding:9px 15px;border-radius:14px;background:var(--surface);border:1px solid var(--line);cursor:pointer}
+  .chip b{font-size:24px;line-height:1;font-weight:800}
   .chip span{color:var(--muted);font-size:13px;font-weight:600}
-  .chip.hot{background:var(--coral);border-color:var(--coral);color:#fff;cursor:pointer}
-  .chip.hot span{color:#ffe9e1}
-  main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:18px;padding:12px 28px 28px;align-items:start}
-  @media (max-width:1000px){main{grid-template-columns:1fr} header,.summary,main{padding-left:14px;padding-right:14px}}
-  .office{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:10px;position:sticky;top:10px}
-  @media (max-width:1000px){.office{position:static}}
-  canvas{display:block;width:100%;height:auto;border-radius:12px;background:linear-gradient(#f7f3ea,#efe8db)}
-  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 6px 2px;font-size:12.5px;color:var(--muted)}
-  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-  aside{display:flex;flex-direction:column;gap:16px}
+  .chip.hot{background:var(--coral);border-color:var(--coral);color:#fff} .chip.hot span{color:#ffe9e1}
+  .chip.warn{background:var(--amber-soft);border-color:#f1d29d}
+  .staff{display:flex;flex-wrap:wrap;gap:8px;padding:8px 24px 2px}
+  .who-pill{display:flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:5px 12px 5px 6px;font-size:13px}
+  .who-pill i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-size:11px;font-weight:800}
+  .who-pill .st{color:var(--muted)} .who-pill.on .st{color:var(--ink);font-weight:700}
+  .who-pill.on{border-color:#b9c7d8;background:#fff}
+  .dot{width:8px;height:8px;border-radius:50%;background:#c9c3b8} .on .dot{background:var(--green);box-shadow:0 0 0 3px #d8eedf}
+  main{display:flex;flex-direction:column;gap:16px;padding:12px 24px 28px}
+  @media (max-width:760px){header,.summary,.staff,main{padding-left:10px;padding-right:10px}}
   .panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
-  .panel h2{margin:0 0 10px;font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px}
+  .panel h2{margin:0 0 10px;font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .panel h2 .n{font-size:13px;padding:1px 9px;border-radius:99px;background:var(--bg);color:var(--muted)}
-  .panel.approve{border:2px solid var(--coral)}
-  .panel.approve h2 .n{background:var(--coral);color:#fff}
+  .panel h2 .sub{font-size:12.5px;font-weight:600;color:var(--muted)}
+  .cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;align-items:start}
+  @media (max-width:1000px){.cols{grid-template-columns:1fr}}
+  aside{display:flex;flex-direction:column;gap:16px}
+  /* 건별 진행표 */
+  .grid-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+  table.grid{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
+  .grid th,.grid td{border-bottom:1px solid var(--line);border-right:1px solid #f0ebe1;padding:6px 6px;text-align:center;vertical-align:middle}
+  .grid thead th{background:#faf7f1;font-weight:700;color:var(--muted);position:sticky;top:0}
+  .grid thead tr.ph th{font-size:11.5px;color:var(--navy);background:#f3efe6}
+  .grid th.gate{box-shadow:inset 0 -3px 0 var(--coral)}
+  .grid .case{position:sticky;left:0;background:#fff;text-align:left;min-width:190px;max-width:230px;z-index:1;border-right:2px solid var(--line)}
+  .grid thead .case{background:#faf7f1;z-index:2}
+  .grid tbody tr{cursor:pointer} .grid tbody tr:hover td{background:#fbf9f4} .grid tbody tr.sel td{background:#eef3f8}
+  .case b{display:block;font-size:13px;color:var(--ink)} .case small{color:var(--muted)}
+  .mini{height:5px;border-radius:99px;background:#ebe5d9;margin-top:4px;overflow:hidden} .mini i{display:block;height:100%;background:var(--teal)}
+  .c{display:inline-block;min-width:54px;padding:3px 5px;border-radius:8px;font-weight:700;line-height:1.25}
+  .c small{display:block;font-weight:600;font-size:10.5px}
+  .s-done{background:var(--green-soft);color:var(--green)}
+  .s-doing{background:var(--blue-soft);color:var(--navy)}
+  .s-todo{color:#8d877b}
+  .s-na{color:#c9c3b8;font-weight:400}
+  .s-hold{background:#f4eefb;color:var(--plum)}
+  .u-over{background:var(--coral-soft)!important;color:#b23c18!important}
+  .u-today,.u-tomorrow{background:var(--amber-soft)!important;color:#9a5d0c!important}
+  .legend2{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin-top:8px}
+  .legend2 .c{min-width:0;font-size:11px}
+  .cards{display:none;flex-direction:column;gap:10px}
+  @media (max-width:760px){.grid-wrap,.legend2{display:none}.cards{display:flex}}
+  .ccard{border:1px solid var(--line);border-radius:14px;padding:12px;background:#fff}
+  .ccard .row{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted);margin-top:4px}
+  .bar{height:8px;border-radius:99px;background:#e7e1d5;margin:8px 0 2px;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}
+  .warnpill{display:inline-block;font-size:11.5px;font-weight:800;padding:1px 8px;border-radius:99px;background:var(--coral-soft);color:#b23c18}
+  /* 체크리스트 양식 */
+  .paper{background:#fff;border:1px solid #d9d2c3;border-radius:6px;padding:16px 16px 10px;box-shadow:0 1px 0 #e9e3d6}
+  .paper-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;align-items:flex-end;border-bottom:2px solid var(--ink);padding-bottom:8px;margin-bottom:6px}
+  .paper-head h3{margin:0;font-size:15.5px;font-weight:800}
+  .paper-head .nm{font-size:13.5px} .paper-head .nm b{font-size:15px}
+  .facts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .facts span{font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;background:#eef3f6;color:var(--navy)}
+  table.form{width:100%;border-collapse:collapse;font-size:13.5px}
+  .form th{font-size:12px;color:var(--muted);text-align:left;padding:6px 6px;border-bottom:1px solid #d9d2c3}
+  .form td{padding:7px 6px;border-bottom:1px solid #eee8dc;vertical-align:top}
+  .form tr.ph td{background:#f6f2ea;font-size:12px;font-weight:800;color:var(--navy);padding:4px 6px}
+  .form td.num{color:var(--muted);width:26px}
+  .form .tag{display:inline-block;font-size:10.5px;font-weight:800;padding:0 6px;border-radius:5px;margin-left:4px;vertical-align:1px}
+  .tag.gate{background:var(--coral);color:#fff} .tag.ex{background:#efe7f6;color:var(--plum)}
+  .form .memo{color:var(--muted);font-size:12.5px}
+  .auto{color:var(--muted);font-size:11px;font-weight:600}
+  .form td:nth-child(4){white-space:nowrap}
+  .m-only{display:none}
+  @media (max-width:760px){
+    .m-only{display:block}
+    .form th:nth-child(5),.form td:nth-child(5){display:none}
+    .paper{padding:12px 10px}
+    .form td,.form th{padding:6px 4px}
+    .panel{padding:14px 12px}
+  }
+  .pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}
   .hint{margin:-4px 0 10px;font-size:12.5px;color:var(--muted)}
+  .empty{color:var(--muted);font-size:13.5px;padding:6px 0}
+  /* 오른쪽 */
+  .panel.approve{border:2px solid var(--coral)} .panel.approve h2 .n{background:var(--coral);color:#fff}
   .card{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:10px;background:#fff}
   .card-head{display:flex;gap:8px;align-items:baseline}
-  .jid{font:700 12px/1 ui-monospace,Consolas,monospace;padding:4px 7px;border-radius:6px;background:var(--bg);color:var(--ink);white-space:nowrap}
-  .card h3{margin:0;font-size:15px;font-weight:700}
+  .jid{font:700 12px/1 ui-monospace,Consolas,monospace;padding:4px 7px;border-radius:6px;background:var(--bg);white-space:nowrap}
+  .card h3{margin:0;font-size:14.5px;font-weight:700}
   .stats{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
-  .stats span{font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--bg)}
-  .stats .ok{background:#e3f1e7;color:var(--green)}
-  .stats .warn{background:var(--coral-soft);color:#b23c18}
-  .checks{margin:8px 0 0;padding-left:20px;font-size:13.5px}
-  .checks li{margin:2px 0}
+  .stats span{font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--bg)}
+  .stats .ok{background:var(--green-soft);color:var(--green)} .stats .warn{background:var(--coral-soft);color:#b23c18}
+  .checks{margin:8px 0 0;padding-left:20px;font-size:13px}
   .actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
   button{font:600 13px var(--font);border-radius:10px;padding:7px 12px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
-  button:hover{border-color:var(--ink)}
-  button.primary{background:var(--coral);border-color:var(--coral);color:#fff}
-  .empty{color:var(--muted);font-size:13.5px;padding:6px 0}
-  .job{padding:10px 0;border-top:1px solid var(--line)}
-  .job:first-of-type{border-top:0}
-  .who{font-size:12.5px;color:var(--muted);margin-top:4px}
-  .steps{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:8px}
-  .step{font-size:11.5px;text-align:center;color:#a39d91;font-weight:600}
-  .step::before{content:"";display:block;height:6px;border-radius:99px;background:#e7e1d5;margin-bottom:4px}
+  button:hover{border-color:var(--ink)} button.primary{background:var(--coral);border-color:var(--coral);color:#fff}
+  .due{list-style:none;margin:0;padding:0;font-size:13.5px}
+  .due li{display:grid;grid-template-columns:88px 1fr;gap:8px;padding:6px 0;border-top:1px dashed var(--line);cursor:pointer}
+  .due li:first-child{border-top:0}
+  .due .when{font-weight:800;font-size:12.5px;border-radius:8px;padding:2px 6px;text-align:center;align-self:start}
+  .job{padding:9px 0;border-top:1px solid var(--line)} .job:first-of-type{border-top:0}
+  .steps{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:6px}
+  .step{font-size:11px;text-align:center;color:#a39d91;font-weight:600}
+  .step::before{content:"";display:block;height:5px;border-radius:99px;background:#e7e1d5;margin-bottom:3px}
   .step.done{color:var(--muted)} .step.done::before{background:#b9c7d8}
   .step.now{color:var(--navy)} .step.now::before{background:var(--navy)}
-  .bar{height:8px;border-radius:99px;background:#e7e1d5;margin:8px 0 4px;overflow:hidden}
-  .bar i{display:block;height:100%;background:var(--teal);border-radius:99px}
-  .sched{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-  .sched span{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:#eef3f6;color:var(--navy)}
-  .acts{list-style:none;margin:0;padding:0;font-size:13.5px}
-  .acts li{display:grid;grid-template-columns:44px 64px 1fr;gap:6px;padding:4px 0;border-top:1px dashed var(--line)}
-  .acts li:first-child{border-top:0}
-  .acts time{color:var(--muted);font-variant-numeric:tabular-nums}
-  .acts .w{font-weight:700}
-  details summary{cursor:pointer;font-weight:800;font-size:16px}
-  details .job{font-size:13.5px}
+  .wholine{font-size:12.5px;color:var(--muted);margin-top:3px}
+  .acts{list-style:none;margin:0;padding:0;font-size:13px}
+  .acts li{display:grid;grid-template-columns:42px 60px 1fr;gap:6px;padding:4px 0;border-top:1px dashed var(--line)}
+  .acts li:first-child{border-top:0} .acts time{color:var(--muted)} .acts .w{font-weight:700}
+  details summary{cursor:pointer;font-weight:800;font-size:15px}
+  canvas{display:block;width:100%;max-width:760px;height:auto;margin:10px auto 0;border-radius:12px;background:linear-gradient(#f7f3ea,#efe8db)}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 6px 2px;font-size:12px;color:var(--muted);justify-content:center}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
   #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;transition:.25s;pointer-events:none;max-width:90vw}
   #toast.show{opacity:1;transform:translateX(-50%)}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand">AI 사무팀 현황판<small>팀장 · 자료정리 · 실무 · 검토</small></div>
-  <div class="meta"><span id="meta"></span><br><a href="프로세스지도.html" style="color:var(--navy);font-weight:700">업무 흐름 지도 보기 ›</a></div>
+  <div class="brand">AI 사무팀 현황판<small>유니콘SA 아웃바운드 · 건별 체크리스트(DOOR/FULL UNPACKING)</small></div>
+  <div class="meta"><span id="meta"></span><br><a href="프로세스지도.html">업무 흐름 지도 보기 ›</a></div>
 </header>
 <section class="summary" id="summary"></section>
+<section class="staff" id="staff"></section>
 <main>
-  <div class="office">
-    <canvas id="office" width="720" height="500" aria-label="AI 사무팀 사무실 그림"></canvas>
-    <div class="legend">
-      <span><i style="background:var(--navy)"></i>팀장</span>
-      <span><i style="background:var(--teal)"></i>자료정리</span>
-      <span><i style="background:var(--amber)"></i>실무</span>
-      <span><i style="background:var(--plum)"></i>검토</span>
-      <span>모니터가 켜진 직원이 지금 일하는 중 · 승인함을 누르면 승인 목록으로 이동</span>
-    </div>
+  <section class="panel" id="gridBox"></section>
+  <div class="cols">
+    <section class="panel" id="formBox"></section>
+    <aside>
+      <section class="panel" id="dueBox"></section>
+      <section class="panel approve" id="approvals"></section>
+      <section class="panel" id="progress"></section>
+      <section class="panel" id="activity"></section>
+    </aside>
   </div>
-  <aside>
-    <section class="panel approve" id="approvals"></section>
-    <section class="panel" id="progress"></section>
-    <section class="panel" id="cases"></section>
-    <section class="panel" id="activity"></section>
-    <section class="panel"><details id="done"></details></section>
-  </aside>
+  <section class="panel"><details id="officeBox"><summary>사무실 보기 — 직원들이 일하는 모습</summary>
+    <canvas id="office" width="720" height="500" aria-label="AI 사무팀 사무실 그림"></canvas>
+    <div class="legend"><span><i style="background:var(--navy)"></i>팀장</span><span><i style="background:var(--teal)"></i>자료정리</span><span><i style="background:var(--amber)"></i>실무</span><span><i style="background:var(--plum)"></i>검토</span><span>모니터가 켜진 직원이 일하는 중 · 승인함을 누르면 승인 목록으로</span></div>
+  </details></section>
+  <section class="panel"><details id="done"></details></section>
 </main>
 <div id="toast" role="status"></div>
 
 <script>
 const DATA = /*DATA*/null;
-const D = DATA || {updated:"-", jobs:[], staff:{lead:[],reader:[],worker:[],reviewer:[]}, events:[], stages:["접수","자료정리","실무","검토","승인대기","완료"]};
+const D = DATA || {updated:"-", jobs:[], staff:{lead:[],reader:[],worker:[],reviewer:[]}, events:[], stages:[], cases:[], flow:[], phases:[], dueList:[], today:""};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-
 const pending = D.jobs.filter(j => j.stage === "승인대기");
 const active = D.jobs.filter(j => !["승인대기","완료","반려"].includes(j.stage));
 const finished = D.jobs.filter(j => ["완료","반려"].includes(j.stage));
+const cases = D.cases || [], flow = D.flow || [];
+const auto = location.protocol === "file:";
+const URG = {over:"마감 지남", today:"오늘", tomorrow:"내일"};
+let sel = 0;
+{ // 처음 보여 줄 건: 마감 지난 것 → 진행 중인 것
+  const i = cases.findIndex(c => c.over > 0);
+  sel = i >= 0 ? i : 0;
+}
 
 /* ---------- 머리말·요약 ---------- */
-const auto = location.protocol === "file:";
-$("#meta").innerHTML = `업데이트 ${esc(D.updated)}${auto ? " · 15초마다 새로고침" : ""}${D.example ? '<span class="flag">예시 자료</span>' : ""}`;
+$("#meta").innerHTML = `오늘 ${esc(D.today)} · 업데이트 ${esc(D.updated.slice(5))}${auto ? " · 15초마다 새로고침" : ""}${D.example ? '<span class="flag">예시 자료</span>' : ""}`;
+const overN = D.dueList.filter(x => x.urg === "over").length;
+const soonN = D.dueList.filter(x => x.urg !== "over").length;
+const openCases = cases.filter(c => c.done < c.total).length;
 $("#summary").innerHTML = `
   <div class="chip ${pending.length ? "hot" : ""}" data-go="approvals"><b>${pending.length}</b><span>승인 대기</span></div>
-  <div class="chip"><b>${active.length}</b><span>진행 중</span></div>
-  <div class="chip"><b>${finished.filter(j => j.stage === "완료").length}</b><span>완료</span></div>`;
+  <div class="chip ${overN ? "hot" : ""}" data-go="dueBox"><b>${overN}</b><span>마감 지남</span></div>
+  <div class="chip ${soonN ? "warn" : ""}" data-go="dueBox"><b>${soonN}</b><span>오늘·내일 마감</span></div>
+  <div class="chip" data-go="gridBox"><b>${openCases}</b><span>진행 중인 건</span></div>
+  <div class="chip" data-go="progress"><b>${active.length}</b><span>진행 중 작업</span></div>`;
+
+/* ---------- 직원 상태 줄 ---------- */
+const STAFF = [["lead","팀장","var(--navy)","팀"],["reader","자료정리","var(--teal)","자"],["worker","실무","var(--amber)","실"],["reviewer","검토","var(--plum)","검"],["operator","조작","#5a6b7d","조"]];
+$("#staff").innerHTML = STAFF.map(([k, name, color, ch]) => {
+  const list = (D.staff || {})[k] || [];
+  const on = list.length > 0;
+  return `<div class="who-pill ${on ? "on" : ""}"><i style="background:${color}">${ch}</i><span class="dot"></span><b>${name}</b><span class="st">${on ? esc(list.slice(0,2).join(", ")) + (list.length > 2 ? ` 외 ${list.length-2}` : "") : "대기"}</span></div>`;
+}).join("");
+
+/* ---------- 건별 진행표 ---------- */
+function cell(it){
+  if (it.state === "na") return `<span class="c s-na">–</span>`;
+  const u = it.urg && URG[it.urg] ? ` u-${it.urg}` : "";
+  if (it.state === "done") return `<span class="c s-done">✓<small>${esc(it.done || "")}</small></span>`;
+  if (it.state === "doing") return `<span class="c s-doing${u}">진행<small>${esc(it.due || "")}</small></span>`;
+  if (it.state === "hold") return `<span class="c s-hold">보류<small>${esc(it.due || "")}</small></span>`;
+  return `<span class="c s-todo${u}">${it.due ? esc(it.due.replace(/\(.\)/, "")) : "·"}${it.auto && it.due ? "<small>자동</small>" : ""}</span>`;
+}
+function phaseRow(){
+  const runs = [];
+  flow.forEach(s => { const last = runs[runs.length-1]; if (last && last.p === s.phase) last.n++; else runs.push({p:s.phase, n:1}); });
+  return `<tr class="ph"><th class="case"></th>${runs.map(r => `<th colspan="${r.n}">${esc(r.p)}</th>`).join("")}</tr>`;
+}
+function renderGrid(){
+  const head = `<h2>건별 진행표 <span class="n">${cases.length}건</span><span class="sub">회사 체크리스트 15개 업무 · 칸을 누르면 아래에 서류 양식으로 보임</span></h2>`;
+  if (!cases.length){ $("#gridBox").innerHTML = head + `<div class="empty">등록된 건이 없습니다. 건을 맡기면 체크리스트가 생기고 여기에 진행이 보입니다.</div>`; return; }
+  const table = `<div class="grid-wrap"><table class="grid"><thead>${phaseRow()}<tr><th class="case">건 · 포장날짜</th>${flow.map(s =>
+      `<th class="${s.gate ? "gate" : ""}" title="${esc(s.name)}${s.rule && s.rule !== "-" ? " · 마감: " + esc(s.rule) : ""}">${s.n}<br>${esc(s.short)}</th>`).join("")}</tr></thead>
+    <tbody>${cases.map((c, ci) => `<tr data-case="${ci}" class="${ci === sel ? "sel" : ""}"><td class="case"><b>${esc(c.title)}</b><small>포장 ${esc(c.fields["포장날짜"] || "-")} · 완료 ${c.done}/${c.total}${c.over ? ` · <span style="color:#b23c18;font-weight:800">지남 ${c.over}</span>` : ""}</small><div class="mini"><i style="width:${c.total ? Math.round(100*c.done/c.total) : 0}%"></i></div></td>${c.items.map(it => `<td>${cell(it)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <div class="legend2"><span><span class="c s-done">✓</span> 완료(실행일자)</span><span><span class="c s-doing">진행</span> 하는 중</span><span><span class="c s-todo u-over">날짜</span> 마감 지남</span><span><span class="c s-todo u-today">날짜</span> 오늘·내일</span><span><span class="c s-na">–</span> 해당없음</span><span>자동 = 일정으로 계산한 마감 · 아래 빨간 줄 = 대표 승인 업무</span></div>`;
+  const cards = `<div class="cards">${cases.map((c, ci) => `<div class="ccard" data-case="${ci}"><b>${esc(c.title)}</b>
+      <div class="bar"><i style="width:${c.total ? Math.round(100*c.done/c.total) : 0}%"></i></div>
+      <div class="row"><span>포장 ${esc(c.fields["포장날짜"] || "-")} · 완료 ${c.done}/${c.total}</span>${c.over ? `<span class="warnpill">마감 지남 ${c.over}</span>` : ""}</div>
+      <div class="row"><span>다음: <b style="color:var(--ink)">${esc(c.next)}</b></span><span>${esc(c.nearest)}</span></div></div>`).join("")}</div>`;
+  $("#gridBox").innerHTML = head + table + cards;
+}
+
+/* ---------- 선택한 건: 체크리스트 양식 ---------- */
+const PILL = {done:["완료","s-done"], doing:["진행","s-doing"], todo:["예정","s-todo"], na:["해당없음","s-na"], hold:["보류","s-hold"]};
+function renderForm(){
+  const c = cases[sel];
+  if (!c){ $("#formBox").innerHTML = `<h2>건 체크리스트</h2><div class="empty">건을 고르면 회사 체크리스트 양식으로 보입니다.</div>`; return; }
+  const f = c.fields || {};
+  let lastPh = "";
+  const rows = c.items.map(it => {
+    const ph = it.phase !== lastPh ? `<tr class="ph"><td colspan="5">${esc(it.phase)}</td></tr>` : "";
+    lastPh = it.phase;
+    const [label, cls] = PILL[it.state] || PILL.todo;
+    const u = it.urg && URG[it.urg] && it.state !== "done" ? ` u-${it.urg}` : "";
+    return ph + `<tr><td class="num">${it.n}</td>
+      <td>${esc(it.name)}${it.gate ? '<span class="tag gate">승인</span>' : ""}${it.ex ? `<a class="tag ex" href="프로세스지도.html" title="업무 흐름 지도에서 예외 보기">주의 ${it.ex}</a>` : ""}${it.memo ? `<div class="memo">${esc(it.memo)}</div>` : ""}</td>
+      <td><span class="pill ${cls}">${label}</span>${it.state === "done" && it.done ? `<div class="auto m-only">${esc(it.done)}</div>` : ""}</td>
+      <td>${it.state === "na" ? "" : `<span class="pill ${u ? u : ""}" style="padding:0 6px">${esc(it.due || "")}</span>${it.auto && it.due ? ' <span class="auto">자동</span>' : ""}${u ? `<div class="auto" style="color:#b23c18">${URG[it.urg]}</div>` : ""}`}</td>
+      <td>${esc(it.done || "")}</td></tr>`;
+  }).join("");
+  $("#formBox").innerHTML = `<h2>건 체크리스트 <span class="sub">회사 양식 그대로 · 진행표에서 다른 건을 누르면 바뀜</span></h2>
+    <div class="paper">
+      <div class="paper-head"><h3>유니콘SA 계약(주체) DOOR/FULL UNPACKING 건</h3>
+        <div class="nm">이름 <b>${esc(f["이름"] || c.title)}</b> · 포장날짜 <b>${esc(f["포장날짜"] || "-")}</b></div></div>
+      <div class="facts">${["운송","부킹 방식","파트너사","부킹번호","배 이름·항차"].filter(k => f[k]).map(k => `<span>${esc(k)}: ${esc(f[k])}</span>`).join("")}${(c.sched||[]).map(x => `<span>${esc(x)}</span>`).join("")}</div>
+      <table class="form"><thead><tr><th></th><th>업무</th><th>진행유무</th><th>마감일자</th><th>실행일자</th></tr></thead><tbody>${rows}</tbody></table>
+    </div>`;
+}
+
+/* ---------- 오늘·내일 할 일 ---------- */
+$("#dueBox").innerHTML = `<h2>마감 확인 <span class="n">${D.dueList.length}</span><span class="sub">마감 지남 · 오늘 · 내일</span></h2>` + (D.dueList.length ?
+  `<ul class="due">${D.dueList.map(x => `<li data-casename="${esc(x.case)}"><span class="when u-${x.urg}">${URG[x.urg]}<br>${esc(x.due)}</span><span><b>${x.n}. ${esc(x.short)}</b> · ${esc(x.case)}${x.auto ? ' <span class="auto">(자동 마감)</span>' : ""}<br><span class="auto">${esc(x.status)}</span></span></li>`).join("")}</ul>`
+  : `<div class="empty">오늘·내일 마감이거나 지난 업무가 없습니다.</div>`);
 
 /* ---------- 승인 대기 ---------- */
 $("#approvals").innerHTML = `<h2>승인 대기 <span class="n">${pending.length}</span></h2>` + (pending.length ? `
   <p class="hint">버튼을 누르면 답할 문구가 복사됩니다. Claude 대화창에 붙여 넣어 보내세요.</p>` + pending.map(j => `
   <article class="card">
     <div class="card-head"><span class="jid">${esc(j.id)}</span><h3>${esc(j.title)}</h3></div>
-    <div class="stats">
-      <span>바꾼 것 ${j.changed}</span>
-      <span class="${j.checks.length ? "warn" : ""}">확인 필요 ${j.checks.length}</span>
-      <span class="${/통과/.test(j.review) ? "ok" : "warn"}">${esc(j.review)}</span>
-    </div>
+    <div class="stats"><span>바꾼 것 ${j.changed}</span><span class="${j.checks.length ? "warn" : ""}">확인 필요 ${j.checks.length}</span><span class="${/통과/.test(j.review) ? "ok" : "warn"}">${esc(j.review)}</span></div>
     ${j.checks.length ? `<ol class="checks">${j.checks.map(c => `<li>${esc(c)}</li>`).join("")}</ol>` : ""}
-    <div class="actions">
-      <button class="primary" data-copy="${esc(j.id)} 승인">승인 문구 복사</button>
-      <button data-copy="${esc(j.id)} 수정: ">수정 요청</button>
-      <button data-copy="${esc(j.id)} 반려: ">반려</button>
-    </div>
+    <div class="actions"><button class="primary" data-copy="${esc(j.id)} 승인">승인 문구 복사</button><button data-copy="${esc(j.id)} 수정: ">수정 요청</button><button data-copy="${esc(j.id)} 반려: ">반려</button></div>
   </article>`).join("") : `<div class="empty">승인을 기다리는 결과물이 없습니다.</div>`);
 
-/* ---------- 진행 중 ---------- */
-const stepIdx = s => D.stages.indexOf(s);
-$("#progress").innerHTML = `<h2>진행 중 <span class="n">${active.length}</span></h2>` + (active.length ? active.map(j => {
+/* ---------- 진행 중 작업(작업판) ---------- */
+const stepIdx = s => (D.stages || []).indexOf(s);
+$("#progress").innerHTML = `<h2>진행 중 작업 <span class="n">${active.length}</span></h2>` + (active.length ? active.map(j => {
   const cur = stepIdx(j.stage);
   const on = j.rows.filter(r => /진행/.test(r.상태)).map(r => `${roleName(r.담당)}(${r.범위})`).join(", ");
-  return `<div class="job">
-    <div class="card-head"><span class="jid">${esc(j.id)}</span><strong>${esc(j.title)}</strong></div>
-    <div class="steps">${D.stages.map((s,i) => `<div class="step ${i < cur ? "done" : i === cur ? "now" : ""}">${s}</div>`).join("")}</div>
-    ${on ? `<div class="who">지금: ${esc(on)}</div>` : ""}
-  </div>`;
-}).join("") : `<div class="empty">진행 중인 일이 없습니다.</div>`);
-
-/* ---------- 아웃바운드 건 ---------- */
-const cases = D.cases || [];
-$("#cases").innerHTML = `<h2>아웃바운드 건 <span class="n">${cases.length}</span></h2>` + (cases.length ? cases.map(c => `
-  <div class="job">
-    <strong>${esc(c.title)}</strong>
-    <div class="bar"><i style="width:${Math.round(100 * c.done / (c.total || 13))}%"></i></div>
-    <div class="who">${c.done}/${c.total}단계 · 다음: ${esc(c.next)}</div>
-    ${c.sched.length ? `<div class="sched">${c.sched.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
-  </div>`).join("") : `<div class="empty">등록된 건이 없습니다. 건을 맡기면 체크리스트가 생기고 여기에 진행이 보입니다.</div>`);
+  return `<div class="job"><div class="card-head"><span class="jid">${esc(j.id)}</span><strong>${esc(j.title)}</strong></div>
+    <div class="steps">${(D.stages || []).map((s,i) => `<div class="step ${i < cur ? "done" : i === cur ? "now" : ""}">${s}</div>`).join("")}</div>
+    ${on ? `<div class="wholine">지금: ${esc(on)}</div>` : ""}</div>`;
+}).join("") : `<div class="empty">진행 중인 작업이 없습니다.</div>`);
 
 /* ---------- 활동 ---------- */
-$("#activity").innerHTML = `<h2>최근 활동</h2>` + (D.events.length ? `<ul class="acts">${D.events.slice(0,12).map(e =>
+$("#activity").innerHTML = `<h2>최근 활동</h2>` + (D.events.length ? `<ul class="acts">${D.events.slice(0,10).map(e =>
   `<li><time>${esc(e.t)}</time><span class="w">${esc(e.who)}</span><span>${esc(e.text)} ${esc(e.what)}</span></li>`).join("")}</ul>`
-  : `<div class="empty">아직 기록이 없습니다. 직원이 일을 시작하면 여기에 쌓입니다.</div>`);
-
-/* ---------- 완료·반려 ---------- */
-$("#done").innerHTML = `<summary>완료·반려 ${finished.length}건</summary>` + (finished.length ? finished.map(j =>
-  `<div class="job"><span class="jid">${esc(j.id)}</span> ${esc(j.title)} · <b>${esc(j.stage)}</b>${j.answer ? ` · ${esc(j.answer)}` : ""}</div>`).join("")
-  : `<div class="empty">아직 없습니다.</div>`);
+  : `<div class="empty">아직 기록이 없습니다.</div>`);
+$("#done").innerHTML = `<summary>완료·반려 작업 ${finished.length}건</summary>` + (finished.length ? finished.map(j =>
+  `<div class="job"><span class="jid">${esc(j.id)}</span> ${esc(j.title)} · <b>${esc(j.stage)}</b>${j.answer ? ` · ${esc(j.answer)}` : ""}</div>`).join("") : `<div class="empty">아직 없습니다.</div>`);
 
 function roleName(t){ t = String(t).toLowerCase();
   if (t.includes("review") || t.includes("검토")) return "검토";
   if (t.includes("reader") || t.includes("자료")) return "자료정리";
+  if (t.includes("operator") || t.includes("조작")) return "조작";
   if (t.includes("worker") || t.includes("실무")) return "실무";
   return t; }
 
-/* ---------- 복사·이동 ---------- */
+/* ---------- 누르기·복사 ---------- */
 function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2200); }
 async function copy(text){
   try { await navigator.clipboard.writeText(text); }
   catch(e){ const a = document.createElement("textarea"); a.value = text; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); }
   toast(`"${text.trim()}" 복사됨 — 대화창에 붙여 넣으세요`);
 }
+function pick(i){ sel = i; renderGrid(); renderForm(); document.getElementById("formBox").scrollIntoView({behavior:"smooth", block:"start"}); }
 document.addEventListener("click", e => {
-  const b = e.target.closest("[data-copy]"); if (b) copy(b.dataset.copy);
-  const g = e.target.closest("[data-go]"); if (g) document.getElementById(g.dataset.go).scrollIntoView({behavior:"smooth", block:"start"});
+  const b = e.target.closest("[data-copy]"); if (b) return copy(b.dataset.copy);
+  const g = e.target.closest("[data-go]"); if (g) return document.getElementById(g.dataset.go).scrollIntoView({behavior:"smooth", block:"start"});
+  const r = e.target.closest("[data-case]"); if (r) return pick(+r.dataset.case);
+  const d = e.target.closest("[data-casename]"); if (d){ const i = cases.findIndex(c => c.title === d.dataset.casename); if (i >= 0) pick(i); }
 });
+renderGrid(); renderForm();
 if (auto) setTimeout(() => location.reload(), 15000);
 
 /* ================= 사무실 그림 (라이브러리 없이 캔버스로) ================= */
@@ -406,7 +523,7 @@ function frame(ms){
   overlay.forEach(f => f());
 }
 let last = 0;
-function loop(ms){ if (ms - last > 40){ frame(ms); last = ms; } requestAnimationFrame(loop); }
+function loop(ms){ if (document.getElementById("officeBox").open && ms - last > 40){ frame(ms); last = ms; } requestAnimationFrame(loop); }
 requestAnimationFrame(loop);
 
 function hitTray(ev){

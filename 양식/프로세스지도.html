@@ -22,7 +22,7 @@
   @media (max-width:900px){header,main{padding-left:12px;padding-right:12px}}
   .panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
   .panel h2{margin:0 0 10px;font-size:16px;font-weight:800}
-  .lane{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:stretch;padding:12px 0;border-top:1px dashed var(--line)}
+  .lane{display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:stretch;padding:12px 0;border-top:1px dashed var(--line)}
   .lane:first-of-type{border-top:0;padding-top:0}
   .lane-name{font-weight:800;color:var(--navy);writing-mode:horizontal-tb;padding-top:10px}
   .steps{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
@@ -71,7 +71,7 @@
   </div>
 </header>
 <main>
-  <section class="panel"><h2>13단계 — 순서는 건마다 다르고, "먼저"가 끝난 일만 진행</h2><div id="lanes"></div><div class="chain" id="chain"></div></section>
+  <section class="panel"><h2>회사 체크리스트 15개 업무 — 순서는 건마다 다르고, "먼저"가 끝난 일만 진행</h2><div id="lanes"></div><div class="chain" id="chain"></div></section>
   <section class="panel"><h2>갈래</h2><div class="branches" id="branches"></div></section>
   <section class="panel"><h2>예외·특이 케이스 전체</h2><div class="tabs" id="tabs"></div><div id="extable"></div></section>
   <section class="panel"><h2>아직 확인이 필요한 것</h2><ul class="todo" id="todo"></ul></section>
@@ -82,7 +82,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const sysClass = w => /윈사비스/.test(w) ? "sys-윈사비스" : /메일|네이트온/.test(w) ? "sys-메일" : /사이트|콘솔/.test(w) ? "sys-사이트" : /엑셀|지결/.test(w) ? "sys-엑셀" : "";
 const exTotal = D.steps.reduce((a, s) => a + s.ex.length, 0);
-$("#sub").textContent = `업무카드에서 자동으로 그림 · ${D.updated} · 단계 ${D.steps.length}개 · 단계에 붙은 예외 ${exTotal}개`;
+$("#sub").textContent = `업무카드에서 자동으로 그림 · ${D.updated} · 업무 ${D.steps.length}개 · 업무에 붙은 예외 ${exTotal}개`;
 
 $("#lanes").innerHTML = D.phases.map(ph => {
   const steps = D.steps.filter(s => s.phase === ph);
@@ -91,7 +91,7 @@ $("#lanes").innerHTML = D.phases.map(ph => {
     <article class="step ${s.approve && s.approve !== "-" ? "gate" : ""}">
       <div class="step-head"><span class="num">${s.n}</span><h3>${esc(s.name)}</h3></div>
       <div class="chips">${s.where.split(/\s*[\/,]\s*/).filter(Boolean).map(w => `<span class="chip ${sysClass(w)}">${esc(w)}</span>`).join("")}</div>
-      <div class="meta"><b>먼저:</b> ${esc(s.needs || "-")}${s.card ? ` · <b>카드:</b> ${esc(s.card)}` : ""}</div>
+      <div class="meta"><b>먼저:</b> ${esc(s.needs || "-")}${s.rule && s.rule !== "-" ? ` · <b>마감:</b> ${esc(s.rule)}` : ""}${s.card ? ` · <b>카드:</b> ${esc(s.card)}` : ""}</div>
       <div class="ai">${esc(s.ai)}</div>
       ${s.approve && s.approve !== "-" ? `<div><span class="lock">승인</span> <span class="meta">${esc(s.approve)}</span></div>` : ""}
       ${s.ex.length ? `<details><summary><span class="exn">예외 ${s.ex.length}</span></summary><ul class="exlist">${s.ex.map(e =>

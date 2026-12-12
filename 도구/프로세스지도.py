@@ -1,9 +1,10 @@
 """업무카드의 표를 읽어 '아웃바운드 프로세스 지도' HTML을 만든다. AI를 쓰지 않는다.
 카드를 고치면 이 스크립트를 다시 돌리기만 하면 지도도 맞춰진다(현황판을 만들 때 같이 돈다).
 
-읽는 것: 업무카드/아웃바운드_흐름.md(13단계 표, 갈래), 업무카드/특이사항.md(단계별·선사별·나라별·항공 표)
+읽는 것: 업무카드/아웃바운드_흐름.md(15개 업무 표, 갈래), 업무카드/특이사항.md(단계별·선사별·나라별·항공 표, 확인 필요)
 쓰는 것: 작업물/프로세스지도.html
 사용: python 도구/프로세스지도.py
+현황판(도구/현황판.py)도 load_flow()로 같은 내용을 읽는다.
 """
 import datetime as dt
 import json
@@ -14,7 +15,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.environ.get("AI_OFFICE_WORK") or os.path.join(ROOT, "작업물")
 CARDS = os.path.join(ROOT, "업무카드")
 TEMPLATE = os.path.join(ROOT, "양식", "프로세스지도.html")
-PHASES = [("준비", range(1, 5)), ("이사일", range(5, 7)), ("서류", range(7, 10)), ("마무리", range(10, 14))]
 
 
 def read(name):
@@ -37,36 +37,48 @@ def table(block):
         if all(set(c) <= {"-", ":", " "} for c in cells):
             continue
         rows.append(cells)
-    return rows[0], rows[1:] if rows else ([], [])
+    return (rows[0], rows[1:]) if rows else ([], [])
 
 
 def clean(s):
     return re.sub(r"\*\*(.+?)\*\*", r"\1", re.sub(r"`([^`]*)`", r"\1", s or ""))
 
 
-def step_numbers(cell):
-    """'2', '8·11', '2~4', '전체' → 단계 번호 목록(없으면 빈 목록)."""
+def step_numbers(cell, last):
+    """'2', '8·11', '3~12' → 단계 번호 목록(없으면 빈 목록)."""
     nums = set()
     for a, b in re.findall(r"(\d+)\s*[~\-]\s*(\d+)", cell):
         nums.update(range(int(a), int(b) + 1))
     nums.update(int(n) for n in re.findall(r"\d+", cell))
-    return sorted(n for n in nums if 1 <= n <= 13)
+    return sorted(n for n in nums if 1 <= n <= last)
 
 
-def build():
+def load_flow():
+    """흐름 카드와 특이사항 카드를 읽어 단계·묶음·예외를 돌려준다."""
     flow = read("아웃바운드_흐름.md")
-    head, rows = table(section(flow, "13단계"))
-    steps = []
+    head, rows = table(section(flow, "15개 업무"))
+    col = {h: i for i, h in enumerate(head)}
+
+    def get(r, name):
+        i = col.get(name)
+        return clean(r[i]) if i is not None and i < len(r) else ""
+
+    steps, phases = [], []
     for r in rows:
-        if len(r) < 6 or not r[0].isdigit():
+        if not r or not r[0].isdigit():
             continue
-        n = int(r[0])
-        phase = next(p for p, rng in PHASES if n in rng)
-        steps.append({"n": n, "name": clean(r[1]), "needs": clean(r[2]), "where": clean(r[3]),
-                      "ai": clean(r[4]), "approve": clean(r[5]), "card": clean(r[6]) if len(r) > 6 else "",
-                      "phase": phase, "ex": []})
+        phase = get(r, "묶음") or "기타"
+        if phase not in phases:
+            phases.append(phase)
+        steps.append({"n": int(r[0]), "name": get(r, "업무"), "short": get(r, "약칭") or get(r, "업무"),
+                      "phase": phase, "needs": get(r, "먼저 끝나야 할 것"), "where": get(r, "쓰는 곳"),
+                      "ai": get(r, "AI가 하는 일"), "approve": get(r, "대표 승인"), "rule": get(r, "마감 기준"),
+                      "card": get(r, "카드"), "ex": []})
+    last = max((s["n"] for s in steps), default=0)
     by_n = {s["n"]: s for s in steps}
     branches = [clean(l.strip()[2:]) for l in section(flow, "갈래").splitlines() if l.strip().startswith("- ")]
+    chain = next((clean(l.strip()[2:]) for l in section(flow, "순서는 건마다 다르다").splitlines()
+                  if "Check BL" in l), "")
 
     special = read("특이사항.md")
     groups = []
@@ -78,23 +90,22 @@ def build():
         items = []
         for r in rs:
             r = r + [""] * (len(h) - len(r))
-            get = lambda k: clean(r[idx[k]]) if k in idx else ""
-            item = {"kind": kind, "who": get("나라") or get("대상") or get("경우") or "항공",
-                    "partner": get("파트너"), "text": get("이렇게 한다") or get("특이사항"),
-                    "when": get("경우") if kind != "단계" else "", "src": get("출처"),
-                    "steps": step_numbers(get("단계"))}
-            if kind == "단계":
-                item["who"] = get("경우")
+            g = lambda k: clean(r[idx[k]]) if k in idx else ""
+            who = g("경우") if kind == "단계" else (g("나라") or g("대상") or "항공")
+            item = {"kind": kind, "who": who, "partner": g("파트너"), "text": g("이렇게 한다") or g("특이사항"),
+                    "src": g("출처"), "steps": step_numbers(g("단계"), last)}
             items.append(item)
             for n in item["steps"]:
                 if n in by_n:
-                    by_n[n]["ex"].append({"kind": kind, "who": item["who"], "text": item["text"]})
+                    by_n[n]["ex"].append({"kind": kind, "who": who, "text": item["text"]})
         groups.append({"title": title, "kind": kind, "items": items})
-
     todo = [clean(l.strip()[2:]) for l in section(special, "확인 필요").splitlines() if l.strip().startswith("- ")]
-    data = {"todo": todo, "updated": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
-            "phases": [p for p, _ in PHASES], "steps": steps, "branches": branches, "groups": groups,
-            "chain": clean(re.search(r"서류 줄은[^\n]*", flow).group(0)) if re.search(r"서류 줄은[^\n]*", flow) else ""}
+    return {"steps": steps, "phases": phases, "branches": branches, "groups": groups, "todo": todo, "chain": chain}
+
+
+def build():
+    data = load_flow()
+    data["updated"] = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
     html = open(TEMPLATE, encoding="utf-8").read()
     html = html.replace("/*DATA*/null", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"), 1)
     os.makedirs(WORK, exist_ok=True)
@@ -108,4 +119,5 @@ if __name__ == "__main__":
     path, d = build()
     ex = sum(len(s["ex"]) for s in d["steps"])
     print(path)
-    print(f"단계 {len(d['steps'])}개, 단계에 붙은 예외 {ex}개, 특이사항 묶음 {[(g['title'], len(g['items'])) for g in d['groups']]}")
+    print(f"업무 {len(d['steps'])}개, 묶음 {d['phases']}, 업무에 붙은 예외 {ex}개, "
+          f"특이사항 {[(g['title'], len(g['items'])) for g in d['groups']]}")

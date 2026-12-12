@@ -66,16 +66,25 @@ def test_board_and_case():
     check("현황판 예시 화면 생성", r.returncode == 0 and d and d["jobs"], r.stderr[-300:])
     os.makedirs(os.path.join(TMP, "건"), exist_ok=True)
     case = open(os.path.join(ROOT, "양식", "건_체크리스트.md"), encoding="utf-8").read()
-    case = (case.replace("# 건: (화주 영문 이름) — (도착지)", "# 건: TEST SHIPPER — BUSAN → SINGAPORE")
+    case = (case.replace("# 건: (화주 영문 이름) — (도착지)", "# 건: TEST SHIPPER — SINGAPORE")
+                .replace("- 포장날짜:", "- 포장날짜: 12/10")
                 .replace("- 배 이름·항차:", "- 배 이름·항차: SKY VICTORIA 2601S")
-                .replace("- [ ] 1 접수", "- [x] 1 접수").replace("- [ ] 2 부킹", "- [x] 2 부킹")
-                .replace("| 서류마감(DOC CLS) | |", "| 서류마감(DOC CLS) | 12/16 10:00 |"))
+                .replace("| 1 | 작업지시서 | 예정 | | | |", "| 1 | 작업지시서 | 완료 | | 12/8 | |")
+                .replace("| 2 | 보관 후 부킹 | 예정 | | | |", "| 2 | 보관 후 부킹 | 해당없음 | | | |")
+                .replace("| 3 | 부킹 | 예정 | | | |", "| 3 | 부킹 | 완료 | | 12/9 | |")
+                .replace("| 서류마감(DOC CLS) | |", "| 서류마감(DOC CLS) | 2099-01-16 10:00 |")
+                .replace("| ETD | |", "| ETD | 2099-01-20 |"))
     open(os.path.join(TMP, "건", "TEST.md"), "w", encoding="utf-8").write(case)
     r = run(["도구/현황판.py"])
     d = board_data(os.path.join(TMP, "현황판.html"))
-    c = (d or {}).get("cases", [{}])[0] if d and d.get("cases") else {}
-    check("현황판: 아웃바운드 건 진행 2/13, 다음 3단계, 서류마감 표시",
-          c.get("done") == 2 and c.get("next", "").startswith("3") and any("서류마감" in s for s in c.get("sched", [])), str(c))
+    c = d["cases"][0] if d and d.get("cases") else {}
+    items = {i["n"]: i for i in c.get("items", [])}
+    check("현황판: 건 체크리스트 15개 업무 읽음(완료 2, 해당없음 1 → 2/14, 다음 4 PL)",
+          len(items) == 15 and c.get("done") == 2 and c.get("total") == 14 and c.get("next", "").startswith("4"), str(c)[:300])
+    check("현황판: 비어 있는 마감일자를 일정으로 자동 계산(PL=서류마감, 지결=ETD+1 10:00, 최종BL=ETD+2)",
+          items.get(4, {}).get("auto") and "1/16" in items[4]["due"] and "1/21" in items.get(10, {}).get("due", "")
+          and "10:00" in items[10]["due"] and "1/22" in items.get(12, {}).get("due", ""),
+          str({k: (v["due"], v["auto"]) for k, v in items.items()})[:300])
 
 
 def test_process_map():
@@ -87,12 +96,12 @@ def test_process_map():
         html = open(path, encoding="utf-8").read()
         m = re.search(r"const D = (\{.*?\}) \|\|", html, re.S)
         d = json.loads(m.group(1)) if m else None
-    check("프로세스 지도: 13단계와 특이사항 표를 읽어 그림",
-          d and len(d["steps"]) == 13 and len(d["groups"]) == 4 and sum(len(s["ex"]) for s in d["steps"]) > 0,
+    check("프로세스 지도: 15개 업무와 특이사항 표를 읽어 그림",
+          d and len(d["steps"]) == 15 and len(d["groups"]) == 4 and sum(len(s["ex"]) for s in d["steps"]) > 0,
           r.stdout + r.stderr[-300:])
     if d:
         gates = [s["n"] for s in d["steps"] if s["approve"] not in ("", "-")]
-        check("프로세스 지도: 승인 단계는 밖으로 보내는 단계만(2·4·6·7·8·9·10·11·12)", gates == [2, 4, 6, 7, 8, 9, 10, 11, 12], str(gates))
+        check("프로세스 지도: 승인 업무는 밖으로 보내는 것만(3·5·6·7·8·9·10·11·12·14·15)", gates == [3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15], str(gates))
 
 
 def test_mail_watch():
