@@ -1,0 +1,154 @@
+"""자체 시험: AI 없이 도구들이 제대로 도는지 한 번에 확인한다. 아웃룩은 가짜(시험/가짜아웃룩)로 대신한다.
+진짜 작업물 폴더는 건드리지 않고 임시 폴더에서 돈다.
+
+사용: python 시험/자체시험.py
+"""
+import json
+import os
+import re
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FAKE = os.path.join(ROOT, "시험", "가짜아웃룩")
+TMP = tempfile.mkdtemp(prefix="ai_office_test_")
+ENV = dict(os.environ, AI_OFFICE_WORK=TMP, PYTHONIOENCODING="utf-8",
+           PYTHONPATH=FAKE + os.pathsep + os.environ.get("PYTHONPATH", ""))
+RESULTS = []
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+
+def check(name, cond, note=""):
+    RESULTS.append(bool(cond))
+    print(f"[{'통과' if cond else '실패'}] {name}" + (f" — {note}" if note and not cond else ""))
+
+
+def run(args, stdin=None):
+    return subprocess.run([sys.executable] + args, cwd=ROOT, env=ENV, input=stdin,
+                          capture_output=True, text=True, encoding="utf-8")
+
+
+def board_data(path):
+    html = open(path, encoding="utf-8").read()
+    m = re.search(r"const DATA = (\{.*?\});\n", html, re.S)
+    return json.loads(m.group(1)) if m else None
+
+
+def test_view_compare():
+    import openpyxl
+    from openpyxl.styles import PatternFill
+    a, b = os.path.join(TMP, "a.xlsx"), os.path.join(TMP, "b.xlsx")
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws["A1"] = "NO.1"
+    ws["C5"].fill = PatternFill("solid", fgColor="FFFF0000")
+    wb.save(a)
+    ws["B1"] = "KITCHEN STUFF"
+    ws["C5"] = 2650
+    ws["C5"].fill = PatternFill(fill_type=None)
+    wb.save(b)
+    out = run(["도구/보기.py", a]).stdout
+    check("보기.py: 값과 빨간 칸을 글자로 보여 줌", "NO.1" in out and "빨강" in out, out[:200])
+    out = run(["도구/비교.py", a, b]).stdout
+    check("비교.py: 바뀐 칸 2개를 찾음", "달라진 곳 2개" in out, out[:200])
+
+
+def test_board_and_case():
+    r = run(["도구/현황판.py", "--예시"])
+    d = board_data(os.path.join(TMP, "현황판_예시.html"))
+    check("현황판 예시 화면 생성", r.returncode == 0 and d and d["jobs"], r.stderr[-300:])
+    os.makedirs(os.path.join(TMP, "건"), exist_ok=True)
+    case = open(os.path.join(ROOT, "양식", "건_체크리스트.md"), encoding="utf-8").read()
+    case = (case.replace("# 건: (화주 영문 이름) — (도착지)", "# 건: TEST SHIPPER — BUSAN → SINGAPORE")
+                .replace("- 배 이름·항차:", "- 배 이름·항차: SKY VICTORIA 2601S")
+                .replace("- [ ] 1 접수", "- [x] 1 접수").replace("- [ ] 2 부킹", "- [x] 2 부킹")
+                .replace("| 서류마감(DOC CLS) | |", "| 서류마감(DOC CLS) | 12/16 10:00 |"))
+    open(os.path.join(TMP, "건", "TEST.md"), "w", encoding="utf-8").write(case)
+    r = run(["도구/현황판.py"])
+    d = board_data(os.path.join(TMP, "현황판.html"))
+    c = (d or {}).get("cases", [{}])[0] if d and d.get("cases") else {}
+    check("현황판: 아웃바운드 건 진행 2/13, 다음 3단계, 서류마감 표시",
+          c.get("done") == 2 and c.get("next", "").startswith("3") and any("서류마감" in s for s in c.get("sched", [])), str(c))
+
+
+def test_mail_watch():
+    r = run(["도구/메일감시.py"])
+    jobs = [n for n in os.listdir(TMP) if re.match(r"^\d{4}-\d+$", n)]
+    check("메일감시: 스케줄 변경 메일 1통만 골라 작업판 생성", "새 스케줄 변경 메일" in r.stdout and len(jobs) == 1,
+          r.stdout + r.stderr[-300:])
+    if jobs:
+        board = open(os.path.join(TMP, jobs[0], "작업판.md"), encoding="utf-8").read()
+        check("메일감시: 관련 건(TEST.md)을 글자로 찾아 적음", "작업물/건/TEST.md" in board, board[-300:])
+        check("메일감시: 메일 본문·첨부 저장", os.path.isfile(os.path.join(TMP, jobs[0], "원본", "메일.txt"))
+              and os.path.isfile(os.path.join(TMP, jobs[0], "원본", "notice.pdf")))
+    r = run(["도구/메일감시.py"])
+    check("메일감시: 같은 메일을 두 번 접수하지 않음", "없음" in r.stdout, r.stdout)
+    d = board_data(os.path.join(TMP, "현황판.html"))
+    check("현황판: 접수된 메일 작업이 보임", d and any(j["stage"] == "접수" for j in d["jobs"]))
+
+
+def test_send_with_approval():
+    os.environ["AI_OFFICE_WORK"] = TMP
+    sys.path.insert(0, FAKE)
+    m = runpy.run_path(os.path.join(ROOT, "도구", "메일감시.py"))
+    draft = os.path.join(TMP, "초안.json")
+    json.dump({"답장할_메일": "E3", "참조": "team@example.com", "본문": "안녕하세요?\n부킹 부탁드립니다.", "첨부": []},
+              open(draft, "w", encoding="utf-8"), ensure_ascii=False)
+    m["make_draft"](draft)
+    try:
+        m["send_draft"]("R-E3", "")
+        check("발송: 승인 문구 없으면 거부", False)
+    except SystemExit:
+        check("발송: 승인 문구 없으면 거부", True)
+    m["send_draft"]("R-E3", "TEST-1 14:00 대화 승인")
+    log = os.path.join(TMP, "발송기록.jsonl")
+    check("발송: 승인 뒤 보내고 기록 남김", os.path.isfile(log) and "TEST-1" in open(log, encoding="utf-8").read())
+    try:
+        m["send_draft"]("R-E3", "TEST-1 14:01 대화 승인")
+        check("발송: 같은 메일 두 번 보내기 막음", False)
+    except SystemExit:
+        check("발송: 같은 메일 두 번 보내기 막음", True)
+
+
+def test_hooks():
+    hook = os.path.join(ROOT, ".claude", "hooks", "board_hook.py")
+    run([hook], json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Agent",
+                            "tool_input": {"subagent_type": "worker", "description": "TEST-2 PL 1~40번"}}))
+    run([hook], json.dumps({"hook_event_name": "SubagentStop", "agent_type": "worker", "agent_id": "x"}))
+    acts = open(os.path.join(TMP, "활동.jsonl"), encoding="utf-8").read()
+    check("훅: 직원 시작·끝을 활동 기록에 남김", "TEST-2 PL 1~40번" in acts and '"stop"' in acts, acts[-300:])
+
+
+def test_misc():
+    r = run(["setup/setup.py", "--check"])
+    check("설치 점검 도구 실행", r.returncode == 0, r.stderr[-300:])
+    files = [os.path.join(ROOT, "도구", f) for f in os.listdir(os.path.join(ROOT, "도구")) if f.endswith(".py")]
+    files += [os.path.join(ROOT, ".claude", "hooks", f) for f in os.listdir(os.path.join(ROOT, ".claude", "hooks")) if f.endswith(".py")]
+    r = run(["-m", "py_compile", *files])
+    check("모든 도구 문법", r.returncode == 0, r.stderr[-300:])
+    for f in ("도구/메일감시_설정.json", ".claude/settings.json"):
+        try:
+            json.load(open(os.path.join(ROOT, f), encoding="utf-8"))
+            check(f"설정 파일 형식: {f}", True)
+        except Exception as e:
+            check(f"설정 파일 형식: {f}", False, str(e))
+
+
+if __name__ == "__main__":
+    try:
+        for t in (test_view_compare, test_board_and_case, test_mail_watch, test_send_with_approval, test_hooks, test_misc):
+            try:
+                t()
+            except Exception as e:
+                check(t.__name__, False, f"{type(e).__name__}: {e}")
+    finally:
+        shutil.rmtree(TMP, ignore_errors=True)
+    print(f"\n{sum(RESULTS)}/{len(RESULTS)} 통과")
+    sys.exit(0 if all(RESULTS) else 1)

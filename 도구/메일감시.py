@@ -23,7 +23,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WORK = os.path.join(ROOT, "작업물")
+WORK = os.environ.get("AI_OFFICE_WORK") or os.path.join(ROOT, "작업물")
 CONF = os.path.join(ROOT, "도구", "메일감시_설정.json")
 STATE = os.path.join(WORK, "메일감시_상태.json")
 SENT_LOG = os.path.join(WORK, "발송기록.jsonl")
@@ -131,6 +131,24 @@ def matches(conf, subject, sender):
     return not senders or any(k.lower() in f for k in senders)
 
 
+def related_cases(text):
+    """건 체크리스트 중 배 이름·항차나 부킹번호가 메일에 나오는 것(AI 없이 글자 비교)."""
+    d = os.path.join(WORK, "건")
+    hits = []
+    low = (text or "").lower()
+    for name in (sorted(os.listdir(d)) if os.path.isdir(d) else []):
+        if not name.endswith(".md"):
+            continue
+        body = open(os.path.join(d, name), encoding="utf-8").read()
+        for label in ("배 이름·항차", "부킹번호(BKG)"):
+            m = re.search(rf"^- {re.escape(label)}:\s*(.+)$", body, re.M)
+            val = (m.group(1).strip() if m else "")
+            if len(val) >= 4 and val.lower() in low:
+                hits.append(f"작업물/건/{name} ({label} {val})")
+                break
+    return hits
+
+
 def open_job(it, rt, sender):
     job = next_job_id()
     folder = os.path.join(WORK, job)
@@ -150,6 +168,10 @@ def open_job(it, rt, sender):
                   .replace("- 요청:", "- 요청: 메일감시가 찾은 스케줄 변경 메일 처리(자동 접수)")
                   .replace("- 업무카드:", "- 업무카드: 업무카드/스케줄변동.md")
                   .replace("- 원본:", f"- 원본: 작업물/{job}/원본/메일.txt"))
+    hits = related_cases(f"{it.Subject}\n{body}")
+    board = board.replace("## 실무 메모\n", "## 실무 메모\n" + (
+        "- 관련 건 후보(메일감시가 글자로 찾음): " + "; ".join(hits) + "\n" if hits
+        else "- 관련 건 후보: 못 찾음(배 이름·부킹번호가 건 체크리스트에 없음)\n"), 1)
     with open(os.path.join(folder, "작업판.md"), "w", encoding="utf-8") as f:
         f.write(board)
     with open(os.path.join(WORK, "작업목록.md"), "a", encoding="utf-8") as f:

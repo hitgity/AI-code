@@ -1,4 +1,11 @@
 {
+  "permissions": {
+    "ask": [
+      "Bash(python 도구/메일감시.py --보내기:*)",
+      "Bash(python3 도구/메일감시.py --보내기:*)",
+      "Bash(py 도구/메일감시.py --보내기:*)"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {

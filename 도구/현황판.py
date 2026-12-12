@@ -5,7 +5,7 @@
   python 도구/현황판.py --예시     → 가짜 자료로 작업물/현황판_예시.html 생성(화면 확인용)
   python 도구/현황판.py --hook     → Claude Code 훅에서 부름: 표준입력의 이벤트를 활동 기록에 남기고 다시 생성
 
-읽는 것: 작업물/MMDD-N/작업판.md, 작업물/활동.jsonl
+읽는 것: 작업물/MMDD-N/작업판.md, 작업물/건/*.md, 작업물/활동.jsonl
 쓰는 것: 작업물/현황판.html, 작업물/활동.jsonl (모두 GitHub에 안 올라감)
 """
 import datetime as dt
@@ -15,7 +15,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WORK = os.path.join(ROOT, "작업물")
+WORK = os.environ.get("AI_OFFICE_WORK") or os.path.join(ROOT, "작업물")
 TEMPLATE = os.path.join(ROOT, "양식", "현황판.html")
 LOG = os.path.join(WORK, "활동.jsonl")
 KST = dt.timezone(dt.timedelta(hours=9))
@@ -112,6 +112,41 @@ def load_jobs():
                              "stage": "접수", "rows": [], "changed": 0, "checks": [],
                              "review": "", "answer": "", "mtime": ""})
     return jobs
+
+
+# ---------- 아웃바운드 건 ----------
+CASE_KEYS = {"서류마감": "서류마감", "반입마감": "반입마감", "ETD": "ETD", "이사": "이사일"}
+
+
+def parse_case(path):
+    text = open(path, encoding="utf-8").read()
+    m = re.search(r"^# 건:\s*(.*)$", text, re.M)
+    title = m.group(1).strip() if m else os.path.basename(path)[:-3]
+    steps = re.findall(r"^- \[( |x|X)\] (\d+) (.+)$", text, re.M)
+    done = sum(1 for c, _, _ in steps if c.lower() == "x")
+    nxt = next((f"{n} {label.split('(')[0].strip()}" for c, n, label in steps if c == " "), "모두 완료")
+    sched = []
+    for line in section(text, "일정").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) >= 2 and cells[1] and not set(cells[1]) <= {"-"}:
+            for key, label in CASE_KEYS.items():
+                if cells[0].startswith(key):
+                    sched.append(f"{label} {cells[1]}")
+    return {"title": title, "done": done, "total": len(steps) or 13, "next": nxt, "sched": sched}
+
+
+def load_cases():
+    d = os.path.join(WORK, "건")
+    if not os.path.isdir(d):
+        return []
+    out = []
+    for name in sorted(os.listdir(d)):
+        if name.endswith(".md") and not name.startswith("_"):
+            try:
+                out.append(parse_case(os.path.join(d, name)))
+            except Exception as e:
+                out.append({"title": f"{name} (읽기 실패: {e})", "done": 0, "total": 13, "next": "", "sched": []})
+    return out
 
 
 # ---------- 활동 기록 ----------
@@ -222,16 +257,22 @@ def sample():
                                   (4, "worker", "start", "1212-3 부킹 메일"), (2, "reviewer", "start", "1212-2 판정 근거 대조")]:
         events.append({"t": (t - dt.timedelta(minutes=mins)).isoformat(timespec="seconds"),
                        "who": who, "what": what, "text": text.replace("1212", f"{t:%m%d}")})
-    return jobs, events
+    cases = [
+        {"title": "HONG GILDONG — MEXICO CITY", "done": 9, "total": 13, "next": "10 선사 비용 지불",
+         "sched": ["서류마감 12/16 10:00", "ETD 12/20"]},
+        {"title": "KIM CHEOLSU — GDANSK", "done": 2, "total": 13, "next": "3 윈사비스 부킹정보 입력",
+         "sched": ["이사일 12/22", "서류마감 12/23 10:00"]},
+    ]
+    return jobs, events, cases
 
 
 # ---------- 만들기 ----------
 def build(example=False):
     if example:
-        jobs, events = sample()
+        jobs, events, cases = sample()
         out = os.path.join(WORK, "현황판_예시.html")
     else:
-        jobs, events = load_jobs(), load_events()
+        jobs, events, cases = load_jobs(), load_events(), load_cases()
         out = os.path.join(WORK, "현황판.html")
     data = {
         "updated": now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -244,6 +285,7 @@ def build(example=False):
                     "text": e.get("text") or ("맡은 일 끝냄" if e.get("what") == "stop" else "")}
                    for e in reversed(events[-20:])],
         "stages": STAGES,
+        "cases": cases,
     }
     html = open(TEMPLATE, encoding="utf-8").read()
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")

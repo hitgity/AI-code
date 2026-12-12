@@ -60,6 +60,10 @@
   .step::before{content:"";display:block;height:6px;border-radius:99px;background:#e7e1d5;margin-bottom:4px}
   .step.done{color:var(--muted)} .step.done::before{background:#b9c7d8}
   .step.now{color:var(--navy)} .step.now::before{background:var(--navy)}
+  .bar{height:8px;border-radius:99px;background:#e7e1d5;margin:8px 0 4px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--teal);border-radius:99px}
+  .sched{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .sched span{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:#eef3f6;color:var(--navy)}
   .acts{list-style:none;margin:0;padding:0;font-size:13.5px}
   .acts li{display:grid;grid-template-columns:44px 64px 1fr;gap:6px;padding:4px 0;border-top:1px dashed var(--line)}
   .acts li:first-child{border-top:0}
@@ -91,6 +95,7 @@
   <aside>
     <section class="panel approve" id="approvals"></section>
     <section class="panel" id="progress"></section>
+    <section class="panel" id="cases"></section>
     <section class="panel" id="activity"></section>
     <section class="panel"><details id="done"></details></section>
   </aside>
@@ -144,6 +149,16 @@ $("#progress").innerHTML = `<h2>진행 중 <span class="n">${active.length}</spa
     ${on ? `<div class="who">지금: ${esc(on)}</div>` : ""}
   </div>`;
 }).join("") : `<div class="empty">진행 중인 일이 없습니다.</div>`);
+
+/* ---------- 아웃바운드 건 ---------- */
+const cases = D.cases || [];
+$("#cases").innerHTML = `<h2>아웃바운드 건 <span class="n">${cases.length}</span></h2>` + (cases.length ? cases.map(c => `
+  <div class="job">
+    <strong>${esc(c.title)}</strong>
+    <div class="bar"><i style="width:${Math.round(100 * c.done / (c.total || 13))}%"></i></div>
+    <div class="who">${c.done}/${c.total}단계 · 다음: ${esc(c.next)}</div>
+    ${c.sched.length ? `<div class="sched">${c.sched.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
+  </div>`).join("") : `<div class="empty">등록된 건이 없습니다. 건을 맡기면 체크리스트가 생기고 여기에 진행이 보입니다.</div>`);
 
 /* ---------- 활동 ---------- */
 $("#activity").innerHTML = `<h2>최근 활동</h2>` + (D.events.length ? `<ul class="acts">${D.events.slice(0,12).map(e =>
