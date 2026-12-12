@@ -3,6 +3,7 @@
 
 사용: python 시험/자체시험.py
 """
+import datetime as dt
 import json
 import os
 import re
@@ -116,6 +117,17 @@ def test_board_and_case():
           and "DN" in it2.get(12, {}).get("name", "") and it2.get(13, {}).get("state") == "opt"
           and p2.get("total") == 13 and any(n["kind"] == "계약" and 12 in n["steps"] for n in p2.get("autoNotes", [])),
           str({k: p2.get(k) for k in ("contract", "total")}) + str({n: (it2.get(n, {}).get("short"), it2.get(n, {}).get("state")) for n in (12, 13)}))
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("hb2", os.path.join(ROOT, "도구", "현황판.py"))
+    hb2 = importlib.util.module_from_spec(spec); spec.loader.exec_module(hb2)
+    _, flow = hb2.load_flow()
+    today = dt.date(2099, 1, 10)
+    raw = {"title": "T — X", "fields": {"부킹 방식": "포워더(예일)"}, "sched": {"ETD": "2099-01-20"}, "items": {}}
+    fw = {i["n"]: i for i in hb2.compute_case(raw, flow, today)["items"]}
+    raw["fields"]["부킹 방식"] = "선사 직접(KMTC)"
+    ln = {i["n"]: i for i in hb2.compute_case(raw, flow, today)["items"]}
+    check("현황판: 10번 지결 자동 마감은 선사 직접 건만(ETD+1), 포워더 건은 인보이스 받는 날이 달라 비움",
+          fw[10]["due"] == "" and ln[10]["due"].startswith("1/21") and "10:00" in ln[10]["due"], f"{fw[10]['due']!r} {ln[10]['due']!r}")
     labels = " ".join(m["label"] for m in c.get("timeline", []))
     check("현황판: 일정 타임라인에 서류마감·ETD·최종BL이 날짜순으로", all(k in labels for k in ("서류마감", "ETD", "최종BL"))
           and [m["key"] for m in c["timeline"]] == sorted(m["key"] for m in c["timeline"]), labels)

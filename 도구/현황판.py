@@ -295,7 +295,10 @@ def compute_case(raw, flow, today):
         d, tm = parse_date(it.get("due", ""), today)
         auto = False
         if not d and state not in ("done", "na", "opt"):
-            d, tm = rule_due(st.get("rule"), sched)
+            rule = st.get("rule") or ""
+            if "포워더 건은" in rule and "포워더" in f.get("부킹 방식", ""):
+                rule = ""  # 포워더 건은 인보이스가 언제 올지 몰라 자동 마감을 걸지 않음(흐름 카드 10번)
+            d, tm = rule_due(rule, sched)
             auto = bool(d)
         done_d, done_tm = parse_date(it.get("done", ""), today)
         urg = ""
