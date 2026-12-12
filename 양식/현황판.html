@@ -28,7 +28,7 @@
   .staff{display:flex;flex-wrap:wrap;gap:8px;padding:8px 24px 2px}
   .who-pill{display:flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:5px 12px 5px 6px;font-size:13px}
   .who-pill i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-size:11px;font-weight:800}
-  .who-pill .st{color:var(--muted)} .who-pill.on .st{color:var(--ink);font-weight:700}
+  .who-pill .st{color:var(--muted)} .who-pill .role{font-size:11.5px;font-weight:700;color:var(--muted);background:var(--bg);border-radius:6px;padding:0 6px} .who-pill.on .st{color:var(--ink);font-weight:700}
   .who-pill.on{border-color:#b9c7d8;background:#fff}
   .dot{width:8px;height:8px;border-radius:50%;background:#c9c3b8} .on .dot{background:var(--green);box-shadow:0 0 0 3px #d8eedf}
   main{display:flex;flex-direction:column;gap:16px;padding:12px 24px 28px}
@@ -152,7 +152,7 @@
   </div>
   <section class="panel"><details id="officeBox"><summary>사무실 보기 — 직원들이 일하는 모습</summary>
     <canvas id="office" width="720" height="500" aria-label="AI 사무팀 사무실 그림"></canvas>
-    <div class="legend"><span><i style="background:var(--navy)"></i>팀장</span><span><i style="background:var(--teal)"></i>자료정리</span><span><i style="background:var(--amber)"></i>실무</span><span><i style="background:var(--plum)"></i>검토</span><span>모니터가 켜진 직원이 일하는 중 · 승인함을 누르면 승인 목록으로</span></div>
+    <div class="legend" id="officeLegend"></div>
   </details></section>
   <section class="panel"><details id="done"></details></section>
 </main>
@@ -188,11 +188,17 @@ $("#summary").innerHTML = `
   <div class="chip" data-go="progress"><b>${active.length}</b><span>진행 중 작업</span></div>`;
 
 /* ---------- 직원 상태 줄 ---------- */
-const STAFF = [["lead","팀장","var(--navy)","팀"],["reader","자료정리","var(--teal)","자"],["worker","실무","var(--amber)","실"],["reviewer","검토","var(--plum)","검"],["operator","조작","#5a6b7d","조"]];
-$("#staff").innerHTML = STAFF.map(([k, name, color, ch]) => {
-  const list = (D.staff || {})[k] || [];
-  const on = list.length > 0;
-  return `<div class="who-pill ${on ? "on" : ""}"><i style="background:${color}">${ch}</i><span class="dot"></span><b>${name}</b><span class="st">${on ? esc(list.slice(0,2).join(", ")) + (list.length > 2 ? ` 외 ${list.length-2}` : "") : "대기"}</span></div>`;
+const PEOPLE = D.people || [];
+function leadTask(){
+  const p = PEOPLE.find(p => p.role === "lead");
+  if (p && p.task) return p.task;
+  if (pending.length) return `승인 ${pending.length}건 올림`;
+  if (active.length) return "직원들 챙기는 중";
+  return "";
+}
+$("#staff").innerHTML = PEOPLE.map(p => {
+  const task = p.role === "lead" ? leadTask() : p.task;
+  return `<div class="who-pill ${task ? "on" : ""}" title="${esc(p.title)} · ${esc(p.job)}"><i style="background:${p.color}">${esc(p.name.slice(0,1))}</i><span class="dot"></span><b>${esc(p.name)}</b><span class="role">${esc(p.title)}</span><span class="st">${task ? esc(task) : "대기"}</span></div>`;
 }).join("");
 
 /* ---------- 건별 진행표 ---------- */
@@ -282,12 +288,14 @@ $("#activity").innerHTML = `<h2>최근 활동</h2>` + (D.events.length ? `<ul cl
 $("#done").innerHTML = `<summary>완료·반려 작업 ${finished.length}건</summary>` + (finished.length ? finished.map(j =>
   `<div class="job"><span class="jid">${esc(j.id)}</span> ${esc(j.title)} · <b>${esc(j.stage)}</b>${j.answer ? ` · ${esc(j.answer)}` : ""}</div>`).join("") : `<div class="empty">아직 없습니다.</div>`);
 
-function roleName(t){ t = String(t).toLowerCase();
-  if (t.includes("review") || t.includes("검토")) return "검토";
-  if (t.includes("reader") || t.includes("자료")) return "자료정리";
-  if (t.includes("operator") || t.includes("조작")) return "조작";
-  if (t.includes("worker") || t.includes("실무")) return "실무";
-  return t; }
+function roleName(t){ const raw = String(t), low = raw.toLowerCase();
+  const named = PEOPLE.find(p => p.name && raw.includes(p.name)); if (named) return named.name;
+  const pick = r => PEOPLE.filter(p => p.role === r).map(p => p.name).join("·");
+  if (low.includes("review") || raw.includes("검토")) return pick("reviewer");
+  if (low.includes("reader") || raw.includes("자료")) return pick("reader");
+  if (low.includes("operator") || raw.includes("조작")) return pick("operator");
+  if (low.includes("worker") || raw.includes("실무")) return pick("worker");
+  return raw; }
 
 /* ---------- 누르기·복사 ---------- */
 function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2200); }
@@ -304,6 +312,7 @@ document.addEventListener("click", e => {
   const d = e.target.closest("[data-casename]"); if (d){ const i = cases.findIndex(c => c.title === d.dataset.casename); if (i >= 0) pick(i); }
 });
 renderGrid(); renderForm();
+$("#officeLegend").innerHTML = PEOPLE.map(p => `<span><i style="background:${p.color}"></i>${esc(p.name)} ${esc(p.title)}</span>`).join("") + "<span>모니터가 켜진 직원이 일하는 중 · 승인함을 누르면 승인 목록으로</span>";
 if (auto) setTimeout(() => location.reload(), 15000);
 
 /* ================= 사무실 그림 (라이브러리 없이 캔버스로) ================= */
@@ -337,28 +346,21 @@ function cut(s, n){ s = String(s || ""); return s.length > n ? s.slice(0, n - 1)
 
 /* 자리 배치 */
 const DESKS = [
-  {key:"reader",   x:0.8, y:0.9, w:1.6, label:"자료정리", color:COL.teal},
-  {key:"worker",   x:3.4, y:0.9, w:1.6, label:"실무 1", color:COL.amber, slot:0},
-  {key:"worker",   x:5.9, y:0.9, w:1.6, label:"실무 2", color:COL.amber, slot:1},
-  {key:"lead",     x:1.5, y:3.8, w:2.0, label:"팀장", color:COL.navy},
-  {key:"reviewer", x:4.9, y:3.8, w:1.6, label:"검토", color:COL.plum},
+  {key:"reader",   x:2.6, y:0.9, w:1.6, label:"자료정리", color:COL.teal},
+  {key:"worker",   x:4.8, y:0.9, w:1.6, label:"실무", color:COL.amber, slot:0},
+  {key:"worker",   x:7.0, y:0.9, w:1.6, label:"실무", color:COL.amber, slot:1},
+  {key:"lead",     x:0.4, y:1.1, w:2.0, label:"팀장", color:COL.navy},
+  {key:"reviewer", x:0.4, y:3.2, w:1.6, label:"검토", color:COL.plum},
+  {key:"operator", x:0.4, y:5.2, w:1.6, label:"조작", color:"#4f6d7a"},
 ];
-const TRAY = {x:7.1, y:5.2, w:1.4, d:0.9};
+DESKS.forEach(dk => { const p = PEOPLE.find(p => p.role === dk.key && p.slot === (dk.slot || 0)); if (p){ dk.name = p.name; dk.label = p.title; dk.color = p.color; } else dk.name = dk.label; });
+const TRAY = {x:6.6, y:5.3, w:1.4, d:0.9};
 let trayHit = null;
 
 function taskFor(desk){
-  const list = D.staff[desk.key] || [];
-  if (desk.key === "worker"){
-    const t = list[desk.slot]; if (!t) return null;
-    return desk.slot === 1 && list.length > 2 ? `${t} 외 ${list.length - 2}명` : t;
-  }
-  if (desk.key === "lead"){
-    if (list.length) return list[0];
-    if (pending.length) return `승인 ${pending.length}건 올림`;
-    if (active.length) return "직원들 챙기는 중";
-    return null;
-  }
-  return list[0] || null;
+  if (desk.key === "lead") return leadTask() || null;
+  const p = PEOPLE.find(p => p.role === desk.key && p.slot === (desk.slot || 0));
+  return p && p.task ? p.task : null;
 }
 
 function drawRoom(t){
@@ -429,11 +431,13 @@ function bubble(x, y, text, color){
   ctx.fillStyle = COL.ink; ctx.textAlign = "center"; ctx.fillText(text, x, by + 16.5, w - 12); ctx.textAlign = "left";
 }
 
-function nameTag(x, y, text, color){
+function nameTag(x, y, text, color, sub){
   ctx.font = `800 11.5px ${FONT}`;
   const w = ctx.measureText(text).width + 14;
   ctx.fillStyle = color; rrect(x - w/2, y, w, 18, 9); ctx.fill();
-  ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.fillText(text, x, y + 13); ctx.textAlign = "left";
+  ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.fillText(text, x, y + 13);
+  if (sub){ ctx.font = `700 10px ${FONT}`; ctx.fillStyle = "rgba(29,36,51,.6)"; ctx.fillText(sub, x, y + 30); }
+  ctx.textAlign = "left";
 }
 
 function person(x, y, color, working, t, seed){
@@ -487,7 +491,7 @@ function deskUnit(dk, t, i){
   // 사람(책상 앞, 뒷모습)
   const seat = P(dk.x + dk.w/2, dk.y + d + .55);
   person(seat.x, seat.y, dk.color, working, t, i * 1.7);
-  overlay.push(() => nameTag(seat.x, seat.y + 8, dk.label, dk.color));
+  overlay.push(() => nameTag(seat.x, seat.y + 8, dk.name, dk.color, dk.label));
   if (working){ const by = P(dk.x + dk.w/2, dk.y + .1, h + 44).y; bubbles.push(() => bubble(seat.x, by, cut(task, 16), dk.color)); }
 }
 
@@ -514,7 +518,7 @@ function frame(ms){
   ctx.clearRect(0,0,W,H);
   drawRoom(t);
   overlay = []; bubbles = [];
-  plant(8.3, .3); plant(.3, 6.1);
+  plant(8.4, 4.8); plant(5.2, 6.4);
   // 뒤에서 앞으로 그리기
   const items = DESKS.map((dk,i) => ({z: dk.x + dk.y, f: () => deskUnit(dk, t, i)}));
   items.push({z: TRAY.x + TRAY.y, f: () => tray(t)});

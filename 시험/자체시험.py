@@ -150,6 +150,25 @@ def test_hooks():
     run([hook], json.dumps({"hook_event_name": "SubagentStop", "agent_type": "worker", "agent_id": "x"}))
     acts = open(os.path.join(TMP, "활동.jsonl"), encoding="utf-8").read()
     check("훅: 직원 시작·끝을 활동 기록에 남김", "TEST-2 PL 1~40번" in acts and '"stop"' in acts, acts[-300:])
+    run([hook], json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Agent",
+                            "tool_input": {"subagent_type": "operator", "description": "TEST-3 윈사비스 조회"}}))
+    d = board_data(os.path.join(TMP, "현황판.html"))
+    people = (d or {}).get("people", [])
+    staff = json.load(open(os.path.join(ROOT, "직원.json"), encoding="utf-8"))
+    names = [p["이름"] for k in ("lead", "reader", "worker", "reviewer", "operator") for p in staff[k]]
+    check("현황판: 직원.json의 이름이 모두 보임(6명)", [p["name"] for p in people] == names, str([p.get("name") for p in people]))
+    op = next((p for p in people if p["role"] == "operator"), {})
+    check("현황판: 조작 직원이 맡은 일을 이름 옆에 보여 줌", op.get("task") == "TEST-3 윈사비스 조회", str(op))
+    sys.path.insert(0, os.path.join(ROOT, "도구"))
+    import importlib
+    hb = importlib.import_module("현황판")
+    check("현황판: 작업판 담당 칸에 이름을 써도 역할을 알아봄",
+          hb.role_of(names[4]) == "reviewer" and hb.role_of("실무") == "worker" and hb.role_of(names[5]) == "operator")
+    job = {"id": "T-9", "stage": "진행", "rows": [{"담당": names[3], "범위": "71~135번", "상태": "진행중"}]}
+    st = hb.staff_state([job], [])
+    seats = {p["name"]: p["task"] for p in hb.people_view(st)}
+    check("현황판: 담당 칸에 적힌 실무 직원 자리에 일이 보임(다른 실무는 대기)",
+          seats[names[3]] == "T-9 71~135번" and seats[names[2]] == "", str(seats))
 
 
 def test_misc():

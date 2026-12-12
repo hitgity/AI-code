@@ -20,8 +20,32 @@ TEMPLATE = os.path.join(ROOT, "양식", "현황판.html")
 LOG = os.path.join(WORK, "활동.jsonl")
 KST = dt.timezone(dt.timedelta(hours=9))
 
-ROLE_NAMES = {"reader": "자료정리", "worker": "실무", "reviewer": "검토", "lead": "팀장"}
 STAGES = ["접수", "자료정리", "실무", "검토", "승인대기", "완료"]
+ROLES = ("lead", "reader", "worker", "reviewer", "operator")
+ROLE_WORDS = {"reviewer": ("reviewer", "검토"), "reader": ("reader", "자료"), "operator": ("operator", "조작"),
+              "worker": ("worker", "실무"), "lead": ("lead", "팀장")}
+DEFAULT_PEOPLE = {"lead": [{"이름": "팀장", "직함": "팀장", "색": "#2b4c7e"}],
+                  "reader": [{"이름": "자료정리", "직함": "자료정리", "색": "#1f8a7a"}],
+                  "worker": [{"이름": "실무1", "직함": "실무", "색": "#d38a22"}, {"이름": "실무2", "직함": "실무", "색": "#c47a14"}],
+                  "reviewer": [{"이름": "검토", "직함": "검토", "색": "#7b4b94"}],
+                  "operator": [{"이름": "조작", "직함": "조작", "색": "#4f6d7a"}]}
+
+
+def load_people():
+    """직원.json(이름·직함·색). 없거나 깨졌으면 역할 이름을 그대로 쓴다."""
+    try:
+        data = json.load(open(os.path.join(ROOT, "직원.json"), encoding="utf-8"))
+        return {k: (data.get(k) or DEFAULT_PEOPLE[k]) for k in ROLES}
+    except Exception:
+        return DEFAULT_PEOPLE
+
+
+PEOPLE = load_people()
+
+
+def display_name(role):
+    """활동 기록 등에 쓰는 이름(실무는 두 사람 이름을 함께)."""
+    return "·".join(p["이름"] for p in PEOPLE.get(role, [])) or role
 
 
 def now():
@@ -29,16 +53,14 @@ def now():
 
 
 def role_of(text):
+    """'worker', '실무', '도담'처럼 역할 이름·직원 이름이 든 글에서 역할을 찾는다."""
     t = (text or "").lower()
-    for key in ("reviewer", "reader", "worker"):
-        if key in t:
-            return key
-    if "검토" in t:
-        return "reviewer"
-    if "자료" in t:
-        return "reader"
-    if "실무" in t:
-        return "worker"
+    for role, people in PEOPLE.items():
+        if any(p["이름"] and p["이름"] in (text or "") for p in people):
+            return role
+    for role in ("reviewer", "reader", "operator", "worker"):
+        if any(w in t for w in ROLE_WORDS[role]):
+            return role
     return None
 
 
@@ -322,14 +344,15 @@ def record_hook_event():
 # ---------- 직원 상태 ----------
 def staff_state(jobs, events):
     """직원별 지금 상태. 작업판의 '진행중' 줄과 최근 30분 시작·끝 기록을 함께 본다."""
-    staff = {"lead": [], "reader": [], "worker": [], "reviewer": []}
+    staff = {r: [] for r in ROLES}
     for j in jobs:
         if j["stage"] in ("승인대기", "완료", "반려"):
             continue
         for r in j["rows"]:
             role = role_of(r["담당"])
             if role and "진행" in r["상태"]:
-                staff[role].append(f"{j['id']} {r['범위']}")
+                slot = person_slot(role, r["담당"])
+                staff[role].append((slot, f"{j['id']} {r['범위']}"))
     cutoff = now() - dt.timedelta(minutes=30)
     live = {}
     for e in events:
@@ -347,12 +370,54 @@ def staff_state(jobs, events):
                 live.pop(k, None)
     for (who, _), text in live.items():
         job = text.split(" ")[0]
-        if not any(s.split(" ")[0] == job for s in staff[who]):
-            staff[who].append(text)
+        if not any(s.split(" ")[0] == job for _, s in staff[who]):
+            staff[who].append((None, text))
+    staff = {role: seat(role, items) for role, items in staff.items()}
     open_jobs = [j for j in jobs if j["stage"] not in ("완료", "반려")]
-    if open_jobs and not any(staff[k] for k in ("reader", "worker", "reviewer")):
-        staff["lead"].append(f"{open_jobs[0]['id']} 챙기는 중")
+    if open_jobs and not staff["lead"] and not any(any(staff[k]) for k in ("reader", "worker", "reviewer", "operator")):
+        staff["lead"] = [f"{open_jobs[0]['id']} 챙기는 중"]
     return staff
+
+
+def person_slot(role, text):
+    """담당 칸에 한 사람 이름만 있으면 그 사람 자리 번호(예: 나래 → 1). 없거나 여럿이면 None."""
+    hits = [i for i, p in enumerate(PEOPLE.get(role, [])) if p.get("이름") and p["이름"] in (text or "")]
+    return hits[0] if len(hits) == 1 else None
+
+
+def seat(role, items):
+    """(자리, 일) 목록을 직원 자리 순서의 목록으로. 이름이 적힌 일은 그 사람 자리, 나머지는 빈자리부터. 빈자리는 ''."""
+    n = max(len(PEOPLE.get(role, [])), 1)
+    seats, rest = [""] * n, []
+    for slot, text in items:
+        if slot is not None and slot < n and not seats[slot]:
+            seats[slot] = text
+        else:
+            rest.append(text)
+    for text in list(rest):
+        if "" in seats:
+            seats[seats.index("")] = text
+            rest.remove(text)
+    out = seats + rest
+    while out and out[-1] == "":
+        out.pop()
+    return out
+
+
+def people_view(staff):
+    """현황판 위 직원 줄·사무실 그림에 쓰는 직원별 이름·직함·색·지금 하는 일."""
+    out = []
+    for role in ROLES:
+        people = PEOPLE.get(role, [])
+        tasks = staff.get(role, [])
+        extra = max(len(tasks) - len(people), 0)
+        for i, p in enumerate(people):
+            task = tasks[i] if i < len(tasks) else ""
+            if task and extra and i == len(people) - 1:
+                task = f"{task} 외 {extra}건"
+            out.append({"role": role, "slot": i, "name": p.get("이름", role), "title": p.get("직함", ""),
+                        "job": p.get("역할", ""), "color": p.get("색", "#888"), "task": task})
+    return out
 
 
 # ---------- 예시 자료 ----------
@@ -382,7 +447,8 @@ def sample():
                                   (40, "worker", "start", "1212-1 PL 71~135번"), (21, "worker", "stop", ""),
                                   (19, "reviewer", "start", "1212-1 PL 검토"), (11, "reviewer", "stop", ""),
                                   (10, "lead", "act", "1212-1 승인 요청"), (6, "reader", "start", "1212-4 통관서류 발췌"),
-                                  (4, "worker", "start", "1212-3 부킹 메일"), (2, "reviewer", "start", "1212-2 판정 근거 대조")]:
+                                  (4, "worker", "start", "1212-3 부킹 메일"), (2, "reviewer", "start", "1212-2 판정 근거 대조"),
+                                  (1, "operator", "start", "1212-1 윈사비스 HBL 화물정보")]:
         events.append({"t": (t - dt.timedelta(minutes=mins)).isoformat(timespec="seconds"),
                        "who": who, "what": what, "text": text.replace("1212", f"{t:%m%d}")})
     return jobs, events
@@ -399,12 +465,14 @@ def build(example=False):
     else:
         jobs, events, cases = load_jobs(), load_events(), load_cases(flow, today)
         out = os.path.join(WORK, "현황판.html")
+    staff = staff_state(jobs, events)
     data = {
         "updated": now().strftime("%Y-%m-%d %H:%M:%S"),
         "example": example,
         "jobs": jobs,
-        "staff": staff_state(jobs, events),
-        "events": [{"t": e["t"][11:16], "who": ROLE_NAMES.get(e.get("who"), e.get("who")),
+        "staff": staff,
+        "people": people_view(staff),
+        "events": [{"t": e["t"][11:16], "who": display_name(e.get("who")),
                     "what": "" if e.get("what") == "stop" and not e.get("text") else
                     {"start": "시작", "stop": "끝", "act": ""}.get(e.get("what"), ""),
                     "text": e.get("text") or ("맡은 일 끝냄" if e.get("what") == "stop" else "")}
