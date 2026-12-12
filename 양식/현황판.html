@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 사무팀 현황판</title>
+<style>
+  :root{
+    --bg:#f2eee5; --surface:#fffdf8; --ink:#1d2433; --muted:#6b6f7a; --line:#e3dccf;
+    --coral:#e4572e; --coral-soft:#fde5dc; --navy:#2b4c7e; --teal:#1f8a7a; --amber:#d38a22; --plum:#7b4b94; --green:#3d8b57;
+    --font:"Pretendard","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--font);-webkit-font-smoothing:antialiased}
+  header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 20px;padding:22px 28px 6px}
+  .brand{font-size:24px;font-weight:800;letter-spacing:-.02em}
+  .brand small{display:block;font-size:13px;font-weight:600;color:var(--muted);letter-spacing:0}
+  .meta{color:var(--muted);font-size:13px;text-align:right}
+  .flag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:#ece6f3;color:var(--plum);font-weight:700}
+  .summary{display:flex;flex-wrap:wrap;gap:10px;padding:10px 28px 4px}
+  .chip{display:flex;align-items:baseline;gap:8px;padding:10px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+  .chip b{font-size:26px;line-height:1;font-weight:800}
+  .chip span{color:var(--muted);font-size:13px;font-weight:600}
+  .chip.hot{background:var(--coral);border-color:var(--coral);color:#fff;cursor:pointer}
+  .chip.hot span{color:#ffe9e1}
+  main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:18px;padding:12px 28px 28px;align-items:start}
+  @media (max-width:1000px){main{grid-template-columns:1fr} header,.summary,main{padding-left:14px;padding-right:14px}}
+  .office{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:10px;position:sticky;top:10px}
+  @media (max-width:1000px){.office{position:static}}
+  canvas{display:block;width:100%;height:auto;border-radius:12px;background:linear-gradient(#f7f3ea,#efe8db)}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 6px 2px;font-size:12.5px;color:var(--muted)}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  aside{display:flex;flex-direction:column;gap:16px}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+  .panel h2{margin:0 0 10px;font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px}
+  .panel h2 .n{font-size:13px;padding:1px 9px;border-radius:99px;background:var(--bg);color:var(--muted)}
+  .panel.approve{border:2px solid var(--coral)}
+  .panel.approve h2 .n{background:var(--coral);color:#fff}
+  .hint{margin:-4px 0 10px;font-size:12.5px;color:var(--muted)}
+  .card{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:10px;background:#fff}
+  .card-head{display:flex;gap:8px;align-items:baseline}
+  .jid{font:700 12px/1 ui-monospace,Consolas,monospace;padding:4px 7px;border-radius:6px;background:var(--bg);color:var(--ink);white-space:nowrap}
+  .card h3{margin:0;font-size:15px;font-weight:700}
+  .stats{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
+  .stats span{font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--bg)}
+  .stats .ok{background:#e3f1e7;color:var(--green)}
+  .stats .warn{background:var(--coral-soft);color:#b23c18}
+  .checks{margin:8px 0 0;padding-left:20px;font-size:13.5px}
+  .checks li{margin:2px 0}
+  .actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  button{font:600 13px var(--font);border-radius:10px;padding:7px 12px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+  button:hover{border-color:var(--ink)}
+  button.primary{background:var(--coral);border-color:var(--coral);color:#fff}
+  .empty{color:var(--muted);font-size:13.5px;padding:6px 0}
+  .job{padding:10px 0;border-top:1px solid var(--line)}
+  .job:first-of-type{border-top:0}
+  .who{font-size:12.5px;color:var(--muted);margin-top:4px}
+  .steps{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:8px}
+  .step{font-size:11.5px;text-align:center;color:#a39d91;font-weight:600}
+  .step::before{content:"";display:block;height:6px;border-radius:99px;background:#e7e1d5;margin-bottom:4px}
+  .step.done{color:var(--muted)} .step.done::before{background:#b9c7d8}
+  .step.now{color:var(--navy)} .step.now::before{background:var(--navy)}
+  .acts{list-style:none;margin:0;padding:0;font-size:13.5px}
+  .acts li{display:grid;grid-template-columns:44px 64px 1fr;gap:6px;padding:4px 0;border-top:1px dashed var(--line)}
+  .acts li:first-child{border-top:0}
+  .acts time{color:var(--muted);font-variant-numeric:tabular-nums}
+  .acts .w{font-weight:700}
+  details summary{cursor:pointer;font-weight:800;font-size:16px}
+  details .job{font-size:13.5px}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;transition:.25s;pointer-events:none;max-width:90vw}
+  #toast.show{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">AI 사무팀 현황판<small>팀장 · 자료정리 · 실무 · 검토</small></div>
+  <div class="meta" id="meta"></div>
+</header>
+<section class="summary" id="summary"></section>
+<main>
+  <div class="office">
+    <canvas id="office" width="720" height="500" aria-label="AI 사무팀 사무실 그림"></canvas>
+    <div class="legend">
+      <span><i style="background:var(--navy)"></i>팀장</span>
+      <span><i style="background:var(--teal)"></i>자료정리</span>
+      <span><i style="background:var(--amber)"></i>실무</span>
+      <span><i style="background:var(--plum)"></i>검토</span>
+      <span>모니터가 켜진 직원이 지금 일하는 중 · 승인함을 누르면 승인 목록으로 이동</span>
+    </div>
+  </div>
+  <aside>
+    <section class="panel approve" id="approvals"></section>
+    <section class="panel" id="progress"></section>
+    <section class="panel" id="activity"></section>
+    <section class="panel"><details id="done"></details></section>
+  </aside>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+const DATA = /*DATA*/null;
+const D = DATA || {updated:"-", jobs:[], staff:{lead:[],reader:[],worker:[],reviewer:[]}, events:[], stages:["접수","자료정리","실무","검토","승인대기","완료"]};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const pending = D.jobs.filter(j => j.stage === "승인대기");
+const active = D.jobs.filter(j => !["승인대기","완료","반려"].includes(j.stage));
+const finished = D.jobs.filter(j => ["완료","반려"].includes(j.stage));
+
+/* ---------- 머리말·요약 ---------- */
+const auto = location.protocol === "file:";
+$("#meta").innerHTML = `업데이트 ${esc(D.updated)}${auto ? " · 15초마다 새로고침" : ""}${D.example ? '<span class="flag">예시 자료</span>' : ""}`;
+$("#summary").innerHTML = `
+  <div class="chip ${pending.length ? "hot" : ""}" data-go="approvals"><b>${pending.length}</b><span>승인 대기</span></div>
+  <div class="chip"><b>${active.length}</b><span>진행 중</span></div>
+  <div class="chip"><b>${finished.filter(j => j.stage === "완료").length}</b><span>완료</span></div>`;
+
+/* ---------- 승인 대기 ---------- */
+$("#approvals").innerHTML = `<h2>승인 대기 <span class="n">${pending.length}</span></h2>` + (pending.length ? `
+  <p class="hint">버튼을 누르면 답할 문구가 복사됩니다. Claude 대화창에 붙여 넣어 보내세요.</p>` + pending.map(j => `
+  <article class="card">
+    <div class="card-head"><span class="jid">${esc(j.id)}</span><h3>${esc(j.title)}</h3></div>
+    <div class="stats">
+      <span>바꾼 것 ${j.changed}</span>
+      <span class="${j.checks.length ? "warn" : ""}">확인 필요 ${j.checks.length}</span>
+      <span class="${/통과/.test(j.review) ? "ok" : "warn"}">${esc(j.review)}</span>
+    </div>
+    ${j.checks.length ? `<ol class="checks">${j.checks.map(c => `<li>${esc(c)}</li>`).join("")}</ol>` : ""}
+    <div class="actions">
+      <button class="primary" data-copy="${esc(j.id)} 승인">승인 문구 복사</button>
+      <button data-copy="${esc(j.id)} 수정: ">수정 요청</button>
+      <button data-copy="${esc(j.id)} 반려: ">반려</button>
+    </div>
+  </article>`).join("") : `<div class="empty">승인을 기다리는 결과물이 없습니다.</div>`);
+
+/* ---------- 진행 중 ---------- */
+const stepIdx = s => D.stages.indexOf(s);
+$("#progress").innerHTML = `<h2>진행 중 <span class="n">${active.length}</span></h2>` + (active.length ? active.map(j => {
+  const cur = stepIdx(j.stage);
+  const on = j.rows.filter(r => /진행/.test(r.상태)).map(r => `${roleName(r.담당)}(${r.범위})`).join(", ");
+  return `<div class="job">
+    <div class="card-head"><span class="jid">${esc(j.id)}</span><strong>${esc(j.title)}</strong></div>
+    <div class="steps">${D.stages.map((s,i) => `<div class="step ${i < cur ? "done" : i === cur ? "now" : ""}">${s}</div>`).join("")}</div>
+    ${on ? `<div class="who">지금: ${esc(on)}</div>` : ""}
+  </div>`;
+}).join("") : `<div class="empty">진행 중인 일이 없습니다.</div>`);
+
+/* ---------- 활동 ---------- */
+$("#activity").innerHTML = `<h2>최근 활동</h2>` + (D.events.length ? `<ul class="acts">${D.events.slice(0,12).map(e =>
+  `<li><time>${esc(e.t)}</time><span class="w">${esc(e.who)}</span><span>${esc(e.text)} ${esc(e.what)}</span></li>`).join("")}</ul>`
+  : `<div class="empty">아직 기록이 없습니다. 직원이 일을 시작하면 여기에 쌓입니다.</div>`);
+
+/* ---------- 완료·반려 ---------- */
+$("#done").innerHTML = `<summary>완료·반려 ${finished.length}건</summary>` + (finished.length ? finished.map(j =>
+  `<div class="job"><span class="jid">${esc(j.id)}</span> ${esc(j.title)} · <b>${esc(j.stage)}</b>${j.answer ? ` · ${esc(j.answer)}` : ""}</div>`).join("")
+  : `<div class="empty">아직 없습니다.</div>`);
+
+function roleName(t){ t = String(t).toLowerCase();
+  if (t.includes("review") || t.includes("검토")) return "검토";
+  if (t.includes("reader") || t.includes("자료")) return "자료정리";
+  if (t.includes("worker") || t.includes("실무")) return "실무";
+  return t; }
+
+/* ---------- 복사·이동 ---------- */
+function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2200); }
+async function copy(text){
+  try { await navigator.clipboard.writeText(text); }
+  catch(e){ const a = document.createElement("textarea"); a.value = text; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); }
+  toast(`"${text.trim()}" 복사됨 — 대화창에 붙여 넣으세요`);
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-copy]"); if (b) copy(b.dataset.copy);
+  const g = e.target.closest("[data-go]"); if (g) document.getElementById(g.dataset.go).scrollIntoView({behavior:"smooth", block:"start"});
+});
+if (auto) setTimeout(() => location.reload(), 15000);
+
+/* ================= 사무실 그림 (라이브러리 없이 캔버스로) ================= */
+const cv = $("#office"), ctx = cv.getContext("2d");
+const W = 720, H = 500, TW = 84, TH = 42, OX = 336, OY = 142, ROOM = {w:9, h:7}, WALL = 128;
+let overlay = [], bubbles = [];
+const FONT = '"Pretendard","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif';
+const COL = {navy:"#2b4c7e", teal:"#1f8a7a", amber:"#d38a22", plum:"#7b4b94", coral:"#e4572e", ink:"#1d2433"};
+let dpr = 1;
+function fit(){ dpr = Math.min(window.devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr; }
+fit(); addEventListener("resize", fit);
+
+const P = (x, y, z = 0) => ({x: OX + (x - y) * TW / 2, y: OY + (x + y) * TH / 2 - z});
+function poly(pts, fill, stroke){ ctx.beginPath(); pts.forEach((p,i) => i ? ctx.lineTo(p.x,p.y) : ctx.moveTo(p.x,p.y)); ctx.closePath();
+  if (fill){ ctx.fillStyle = fill; ctx.fill(); } if (stroke){ ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); } }
+function shade(hex, k){ const n = parseInt(hex.slice(1),16); let r = n>>16, g = n>>8&255, b = n&255;
+  const f = v => Math.max(0, Math.min(255, Math.round(k < 0 ? v*(1+k) : v + (255-v)*k)));
+  return `rgb(${f(r)},${f(g)},${f(b)})`; }
+function box(x, y, w, d, h, z, c){
+  const t = z + h;
+  poly([P(x,y+d,t),P(x+w,y+d,t),P(x+w,y+d,z),P(x,y+d,z)], shade(c,-.12));   // 앞왼쪽 면
+  poly([P(x+w,y,t),P(x+w,y+d,t),P(x+w,y+d,z),P(x+w,y,z)], shade(c,-.28));   // 앞오른쪽 면
+  poly([P(x,y,t),P(x+w,y,t),P(x+w,y+d,t),P(x,y+d,t)], c);                    // 윗면
+}
+// 면 위에 평면 좌표(0..pw, 0..ph)로 그리기: o=왼위, u=오른쪽 방향 끝, v=아래 방향 끝
+function onFace(o, u, v, pw, ph, draw){
+  ctx.save(); ctx.setTransform(dpr*(u.x-o.x)/pw, dpr*(u.y-o.y)/pw, dpr*(v.x-o.x)/ph, dpr*(v.y-o.y)/ph, dpr*o.x, dpr*o.y);
+  draw(); ctx.restore(); }
+function rrect(x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function cut(s, n){ s = String(s || ""); return s.length > n ? s.slice(0, n - 1) + "…" : s; }
+
+/* 자리 배치 */
+const DESKS = [
+  {key:"reader",   x:0.8, y:0.9, w:1.6, label:"자료정리", color:COL.teal},
+  {key:"worker",   x:3.4, y:0.9, w:1.6, label:"실무 1", color:COL.amber, slot:0},
+  {key:"worker",   x:5.9, y:0.9, w:1.6, label:"실무 2", color:COL.amber, slot:1},
+  {key:"lead",     x:1.5, y:3.8, w:2.0, label:"팀장", color:COL.navy},
+  {key:"reviewer", x:4.9, y:3.8, w:1.6, label:"검토", color:COL.plum},
+];
+const TRAY = {x:7.1, y:5.2, w:1.4, d:0.9};
+let trayHit = null;
+
+function taskFor(desk){
+  const list = D.staff[desk.key] || [];
+  if (desk.key === "worker"){
+    const t = list[desk.slot]; if (!t) return null;
+    return desk.slot === 1 && list.length > 2 ? `${t} 외 ${list.length - 2}명` : t;
+  }
+  if (desk.key === "lead"){
+    if (list.length) return list[0];
+    if (pending.length) return `승인 ${pending.length}건 올림`;
+    if (active.length) return "직원들 챙기는 중";
+    return null;
+  }
+  return list[0] || null;
+}
+
+function drawRoom(t){
+  // 바닥
+  for (let i = 0; i < ROOM.w; i++) for (let j = 0; j < ROOM.h; j++)
+    poly([P(i,j),P(i+1,j),P(i+1,j+1),P(i,j+1)], (i + j) % 2 ? "#e7d8bd" : "#eadfc8", "rgba(150,120,80,.12)");
+  // 벽 두 면
+  poly([P(0,0,0),P(0,ROOM.h,0),P(0,ROOM.h,WALL),P(0,0,WALL)], "#dfe6e6");
+  poly([P(0,0,0),P(ROOM.w,0,0),P(ROOM.w,0,WALL),P(0,0,WALL)], "#ecf0ee");
+  poly([P(0,0,WALL),P(0,ROOM.h,WALL),P(0,ROOM.h,WALL+6),P(0,0,WALL+6)], "#c7d0d0");
+  poly([P(0,0,WALL),P(ROOM.w,0,WALL),P(ROOM.w,0,WALL+6),P(0,0,WALL+6)], "#d7dddb");
+  poly([P(0,0,0),P(ROOM.w,0,0),P(ROOM.w,0,8),P(0,0,8)], "#c9b99c");
+  poly([P(0,0,0),P(0,ROOM.h,0),P(0,ROOM.h,8),P(0,0,8)], "#bba98a");
+
+  // 창문(시간에 따라 하늘색이 바뀜)
+  const hr = new Date().getHours();
+  const sky = hr >= 19 || hr < 6 ? ["#1b2540","#34406a"] : hr >= 17 ? ["#f2a65a","#f6d6a8"] : ["#8cc3e8","#d7ecf7"];
+  [[1.0,2.6],[3.4,5.0]].forEach(([a,b]) => {
+    poly([P(0,a,112),P(0,b,112),P(0,b,52),P(0,a,52)], "#f7f7f2");
+    onFace(P(0,a+.1,108), P(0,b-.1,108), P(0,a+.1,56), 100, 100, () => {
+      const g = ctx.createLinearGradient(0,0,0,100); g.addColorStop(0,sky[0]); g.addColorStop(1,sky[1]);
+      ctx.fillStyle = g; ctx.fillRect(0,0,100,100);
+      ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fillRect(48,0,4,100); ctx.fillRect(0,48,100,4);
+    });
+  });
+
+  // 벽 칠판: 단계별 건수
+  const counts = ["접수","자료정리","실무","검토","승인대기"].map(s => D.jobs.filter(j => j.stage === s).length);
+  poly([P(2.4,0,118),P(6.9,0,118),P(6.9,0,48),P(2.4,0,48)], "#7d6a55");
+  onFace(P(2.5,0,115), P(6.8,0,115), P(2.5,0,51), 300, 120, () => {
+    ctx.fillStyle = "#fbfaf6"; ctx.fillRect(0,0,300,120);
+    ctx.fillStyle = COL.ink; ctx.font = `800 15px ${FONT}`; ctx.fillText("오늘의 일", 12, 22);
+    const names = ["접수","자료","실무","검토","승인"];
+    names.forEach((n,i) => {
+      const x = 14 + i * 57;
+      ctx.fillStyle = i === 4 && counts[4] ? COL.coral : "#8a8f99"; ctx.font = `700 12px ${FONT}`; ctx.fillText(n, x, 48);
+      ctx.fillStyle = i === 4 && counts[4] ? COL.coral : COL.ink; ctx.font = `800 34px ${FONT}`; ctx.fillText(counts[i], x, 92);
+      if (i < 4){ ctx.fillStyle = "#c9c3b8"; ctx.fillText("›", x + 34, 88); }
+    });
+    ctx.fillStyle = "#e9e3d6"; ctx.fillRect(0,104,300,16);
+    ctx.fillStyle = "#8a8f99"; ctx.font = `600 10px ${FONT}`; ctx.fillText(`업데이트 ${D.updated.slice(11,16)}`, 12, 116);
+  });
+
+  // 벽시계
+  const c = P(7.9,0,96);
+  ctx.save(); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.translate(c.x, c.y); ctx.transform(1, -.5, 0, 1, 0, 0);
+  ctx.beginPath(); ctx.arc(0,0,15,0,7); ctx.fillStyle="#fff"; ctx.fill(); ctx.lineWidth=3; ctx.strokeStyle=COL.ink; ctx.stroke();
+  const now = new Date(), m = now.getMinutes(), h = now.getHours() % 12 + m/60;
+  ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(Math.sin(h/6*Math.PI)*8, -Math.cos(h/6*Math.PI)*8); ctx.stroke();
+  ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(Math.sin(m/30*Math.PI)*12, -Math.cos(m/30*Math.PI)*12); ctx.stroke();
+  ctx.restore();
+}
+
+function plant(x, y){
+  box(x, y, .5, .5, 18, 0, "#b36b45");
+  const p = P(x+.25, y+.25, 30);
+  [[0,-14,13],[-9,-6,10],[9,-5,10],[0,0,11]].forEach(([dx,dy,r],i) => {
+    ctx.beginPath(); ctx.arc(p.x+dx, p.y+dy, r, 0, 7); ctx.fillStyle = i % 2 ? "#3f8f5a" : "#4fa56b"; ctx.fill(); });
+}
+
+function bubble(x, y, text, color){
+  ctx.font = `700 12px ${FONT}`;
+  const w = Math.min(180, ctx.measureText(text).width + 18), h = 24, bx = x - w/2, by = y - h - 8;
+  ctx.fillStyle = "rgba(29,36,51,.12)"; rrect(bx+2, by+3, w, h, 9); ctx.fill();
+  ctx.fillStyle = "#fff"; rrect(bx, by, w, h, 9); ctx.fill();
+  ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x-5, by+h); ctx.lineTo(x, by+h+7); ctx.lineTo(x+5, by+h); ctx.fillStyle = "#fff"; ctx.fill();
+  ctx.fillStyle = COL.ink; ctx.textAlign = "center"; ctx.fillText(text, x, by + 16.5, w - 12); ctx.textAlign = "left";
+}
+
+function nameTag(x, y, text, color){
+  ctx.font = `800 11.5px ${FONT}`;
+  const w = ctx.measureText(text).width + 14;
+  ctx.fillStyle = color; rrect(x - w/2, y, w, 18, 9); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.fillText(text, x, y + 13); ctx.textAlign = "left";
+}
+
+function person(x, y, color, working, t, seed){
+  const bob = working ? Math.sin(t * 9 + seed) * 1.2 : Math.sin(t * 1.6 + seed) * .8;
+  const cx = x, base = y - 14;
+  // 그림자
+  ctx.fillStyle = "rgba(60,40,20,.16)"; ctx.beginPath(); ctx.ellipse(cx, y+2, 17, 7, 0, 0, 7); ctx.fill();
+  // 의자
+  ctx.fillStyle = "#3b404c"; rrect(cx-14, base-4, 28, 10, 4); ctx.fill();
+  ctx.fillStyle = "#4a505d"; rrect(cx-12, base-30, 24, 24, 6); ctx.fill();
+  // 몸통(뒷모습)
+  ctx.fillStyle = color; rrect(cx-11, base-30+bob, 22, 26, 8); ctx.fill();
+  // 팔(일할 때 번갈아 움직임)
+  const a1 = working ? Math.sin(t*14+seed)*2.5 : 0, a2 = working ? -a1 : 0;
+  ctx.fillStyle = shade(color,-.2);
+  rrect(cx-15, base-24+bob+a1, 6, 14, 3); ctx.fill(); rrect(cx+9, base-24+bob+a2, 6, 14, 3); ctx.fill();
+  // 머리
+  ctx.fillStyle = "#f1c9a5"; ctx.beginPath(); ctx.arc(cx, base-38+bob, 9, 0, 7); ctx.fill();
+  ctx.fillStyle = "#2d2622"; ctx.beginPath(); ctx.arc(cx, base-40+bob, 9.2, Math.PI*1.02, Math.PI*1.98 + .9); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, base-39+bob, 8.6, 0, 7); ctx.fill();
+  if (!working){ // 쉬는 중 표시
+    ctx.fillStyle = "rgba(29,36,51,.35)"; ctx.font = `700 11px ${FONT}`;
+    const z = (t * .8 + seed) % 1; ctx.globalAlpha = 1 - z; ctx.fillText("z", cx + 12, base - 50 - z*12); ctx.globalAlpha = 1;
+  }
+}
+
+function deskUnit(dk, t, i){
+  const task = taskFor(dk), working = !!task;
+  const d = .9, h = 26;
+  // 책상
+  box(dk.x, dk.y, dk.w, d, 4, h - 4, "#b98a5e");
+  box(dk.x + .08, dk.y + .1, .12, d - .2, h - 4, 0, "#8e6a47");
+  box(dk.x + dk.w - .2, dk.y + .1, .12, d - .2, h - 4, 0, "#8e6a47");
+  // 모니터(화면이 앞을 봄)
+  const mx = dk.x + dk.w/2 - .45, my = dk.y + .12;
+  box(mx + .38, my + .02, .14, .14, 8, h, "#2a2f3a");
+  box(mx, my, .9, .08, 30, h + 8, "#2a2f3a");
+  onFace(P(mx+.04, my+.08, h+36), P(mx+.86, my+.08, h+36), P(mx+.04, my+.08, h+11), 100, 60, () => {
+    ctx.fillStyle = working ? "#10233a" : "#3a4250"; ctx.fillRect(0,0,100,60);
+    if (working){
+      const off = Math.floor(t * 6 + i * 3);
+      for (let k = 0; k < 6; k++){
+        const len = 25 + ((off + k) * 37 % 55);
+        ctx.fillStyle = k % 3 === 0 ? dk.color : "#7fb4d8"; ctx.fillRect(8, 6 + k*9, len, 4);
+      }
+      if (Math.floor(t*2) % 2) { ctx.fillStyle = "#fff"; ctx.fillRect(10 + ((off*13)%60), 6 + 5*9, 5, 4); }
+    } else { ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.fillRect(6,6,30,48); }
+  });
+  // 서류 더미(책상 위)
+  if (working) box(dk.x + .15, dk.y + .45, .35, .3, 6, h, "#f6f3ea");
+  // 사람(책상 앞, 뒷모습)
+  const seat = P(dk.x + dk.w/2, dk.y + d + .55);
+  person(seat.x, seat.y, dk.color, working, t, i * 1.7);
+  overlay.push(() => nameTag(seat.x, seat.y + 8, dk.label, dk.color));
+  if (working){ const by = P(dk.x + dk.w/2, dk.y + .1, h + 44).y; bubbles.push(() => bubble(seat.x, by, cut(task, 16), dk.color)); }
+}
+
+function tray(t){
+  const {x,y,w,d} = TRAY, h = 24, n = pending.length;
+  box(x, y, w, d, 4, h - 4, "#cfc6b4");
+  box(x + .1, y + .1, .12, d - .2, h - 4, 0, "#a99f8c"); box(x + w - .22, y + .1, .12, d - .2, h - 4, 0, "#a99f8c");
+  box(x + .3, y + .2, .9, .6, 5, h, "#6b5b4a");
+  for (let k = 0; k < Math.min(n, 8); k++) box(x + .36, y + .26, .78, .48, 2.4, h + 5 + k*3, k % 2 ? "#fffdf6" : "#f3efe4");
+  const top = P(x + w/2, y + d/2, h + 8 + Math.min(n,8)*3);
+  if (n){
+    const pulse = (Math.sin(t*3) + 1) / 2;
+    ctx.strokeStyle = `rgba(228,87,46,${.35 + pulse*.4})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(top.x, top.y + 6, 34 + pulse*4, 16 + pulse*2, 0, 0, 7); ctx.stroke();
+  }
+  const lab = P(x + w/2, y + d + .35);
+  overlay.push(() => nameTag(lab.x, lab.y, n ? `대표 승인함 · ${n}건` : "대표 승인함", n ? COL.coral : "#8a8f99"));
+  trayHit = {x: lab.x - 60, y: top.y - 30, w: 120, h: lab.y + 20 - (top.y - 30)};
+}
+
+function frame(ms){
+  const t = ms / 1000;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  drawRoom(t);
+  overlay = []; bubbles = [];
+  plant(8.3, .3); plant(.3, 6.1);
+  // 뒤에서 앞으로 그리기
+  const items = DESKS.map((dk,i) => ({z: dk.x + dk.y, f: () => deskUnit(dk, t, i)}));
+  items.push({z: TRAY.x + TRAY.y, f: () => tray(t)});
+  items.sort((a,b) => a.z - b.z).forEach(it => it.f());
+  bubbles.forEach(f => f());
+  overlay.forEach(f => f());
+}
+let last = 0;
+function loop(ms){ if (ms - last > 40){ frame(ms); last = ms; } requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+function hitTray(ev){
+  const r = cv.getBoundingClientRect(), sx = (ev.clientX - r.left) * W / r.width, sy = (ev.clientY - r.top) * H / r.height;
+  return trayHit && sx > trayHit.x && sx < trayHit.x + trayHit.w && sy > trayHit.y && sy < trayHit.y + trayHit.h;
+}
+cv.addEventListener("click", ev => { if (hitTray(ev)) $("#approvals").scrollIntoView({behavior:"smooth", block:"start"}); });
+cv.addEventListener("mousemove", ev => { cv.style.cursor = hitTray(ev) ? "pointer" : "default"; });
+</script>
+</body>
+</html>
