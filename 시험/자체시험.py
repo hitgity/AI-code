@@ -78,6 +78,23 @@ def test_board_and_case():
           c.get("done") == 2 and c.get("next", "").startswith("3") and any("서류마감" in s for s in c.get("sched", [])), str(c))
 
 
+def test_process_map():
+    r = run(["도구/프로세스지도.py"])
+    path = os.path.join(TMP, "프로세스지도.html")
+    ok = r.returncode == 0 and os.path.isfile(path)
+    d = None
+    if ok:
+        html = open(path, encoding="utf-8").read()
+        m = re.search(r"const D = (\{.*?\}) \|\|", html, re.S)
+        d = json.loads(m.group(1)) if m else None
+    check("프로세스 지도: 13단계와 특이사항 표를 읽어 그림",
+          d and len(d["steps"]) == 13 and len(d["groups"]) == 4 and sum(len(s["ex"]) for s in d["steps"]) > 0,
+          r.stdout + r.stderr[-300:])
+    if d:
+        gates = [s["n"] for s in d["steps"] if s["approve"] not in ("", "-")]
+        check("프로세스 지도: 승인 단계는 밖으로 보내는 단계만(2·4·6·7·8·9·10·11·12)", gates == [2, 4, 6, 7, 8, 9, 10, 11, 12], str(gates))
+
+
 def test_mail_watch():
     r = run(["도구/메일감시.py"])
     jobs = [n for n in os.listdir(TMP) if re.match(r"^\d{4}-\d+$", n)]
@@ -143,7 +160,7 @@ def test_misc():
 
 if __name__ == "__main__":
     try:
-        for t in (test_view_compare, test_board_and_case, test_mail_watch, test_send_with_approval, test_hooks, test_misc):
+        for t in (test_view_compare, test_board_and_case, test_process_map, test_mail_watch, test_send_with_approval, test_hooks, test_misc):
             try:
                 t()
             except Exception as e:

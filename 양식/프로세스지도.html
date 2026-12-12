@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>아웃바운드 프로세스 지도</title>
+<style>
+  :root{
+    --bg:#f2eee5; --surface:#fffdf8; --ink:#1d2433; --muted:#6b6f7a; --line:#e3dccf;
+    --coral:#e4572e; --coral-soft:#fde5dc; --navy:#2b4c7e; --teal:#1f8a7a; --amber:#d38a22; --plum:#7b4b94; --green:#3d8b57;
+    --font:"Pretendard","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--font)}
+  header{padding:22px 28px 6px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 20px}
+  h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em}
+  h1 small{display:block;font-size:13px;font-weight:600;color:var(--muted);letter-spacing:0}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted)}
+  .lock{display:inline-block;padding:1px 8px;border-radius:99px;background:var(--coral);color:#fff;font-weight:700;font-size:11.5px}
+  .exn{display:inline-block;padding:1px 8px;border-radius:99px;background:#efe7f6;color:var(--plum);font-weight:700;font-size:11.5px}
+  main{padding:10px 28px 28px;display:flex;flex-direction:column;gap:16px}
+  @media (max-width:900px){header,main{padding-left:12px;padding-right:12px}}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+  .panel h2{margin:0 0 10px;font-size:16px;font-weight:800}
+  .lane{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:stretch;padding:12px 0;border-top:1px dashed var(--line)}
+  .lane:first-of-type{border-top:0;padding-top:0}
+  .lane-name{font-weight:800;color:var(--navy);writing-mode:horizontal-tb;padding-top:10px}
+  .steps{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+  .arrow{align-self:center;color:#b8ae9c;font-size:20px;font-weight:800}
+  .step{flex:1 1 220px;max-width:330px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 13px;display:flex;flex-direction:column;gap:6px}
+  .step.gate{border:2px solid var(--coral)}
+  .step-head{display:flex;gap:8px;align-items:center}
+  .num{flex:none;width:26px;height:26px;border-radius:50%;background:var(--navy);color:#fff;font-weight:800;font-size:13px;display:grid;place-items:center}
+  .step h3{margin:0;font-size:15px;font-weight:800}
+  .chips{display:flex;flex-wrap:wrap;gap:4px}
+  .chip{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:#eef3f6;color:var(--navy)}
+  .chip.sys-윈사비스{background:#fff1dc;color:#9a5d0c}
+  .chip.sys-메일{background:#e4f2ef;color:var(--teal)}
+  .chip.sys-사이트{background:#eceaf8;color:#4b47a0}
+  .chip.sys-엑셀{background:#e7f2e7;color:var(--green)}
+  .meta{font-size:12.5px;color:var(--muted)}
+  .meta b{color:var(--ink);font-weight:700}
+  .ai{font-size:13.5px}
+  details summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(--plum);list-style:none}
+  details summary::-webkit-details-marker{display:none}
+  details[open] summary{margin-bottom:4px}
+  .exlist{margin:0;padding-left:16px;font-size:12.5px}
+  .exlist li{margin:3px 0}
+  .tag{font-size:10.5px;font-weight:800;padding:0 6px;border-radius:5px;margin-right:4px;background:#f1ece2;color:#6c5f49}
+  .tag.k-선사{background:#eceaf8;color:#4b47a0} .tag.k-나라{background:#e4f2ef;color:var(--teal)} .tag.k-항공{background:#fde5dc;color:#b23c18}
+  .chain{font-size:13.5px;color:var(--navy);font-weight:700;background:#eef3f6;border-radius:10px;padding:8px 12px}
+  .branches{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+  .branch{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px}
+  .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  .tabs button{font:700 13px var(--font);border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 12px;cursor:pointer}
+  .tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;vertical-align:top;padding:7px 8px;border-top:1px solid var(--line)}
+  th{font-size:12px;color:var(--muted);font-weight:700;border-top:0}
+  td.st{white-space:nowrap;font-weight:700;color:var(--navy)}
+  .todo li{margin:4px 0;font-size:14px}
+  .src{color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>아웃바운드 프로세스 지도<small id="sub"></small></h1>
+  <div class="legend">
+    <span><span class="lock">승인</span> 대표 승인이 필요한 단계</span>
+    <span><span class="exn">예외 N</span> 누르면 그 단계의 예외·특이 케이스</span>
+  </div>
+</header>
+<main>
+  <section class="panel"><h2>13단계 — 순서는 건마다 다르고, "먼저"가 끝난 일만 진행</h2><div id="lanes"></div><div class="chain" id="chain"></div></section>
+  <section class="panel"><h2>갈래</h2><div class="branches" id="branches"></div></section>
+  <section class="panel"><h2>예외·특이 케이스 전체</h2><div class="tabs" id="tabs"></div><div id="extable"></div></section>
+  <section class="panel"><h2>아직 확인이 필요한 것</h2><ul class="todo" id="todo"></ul></section>
+</main>
+<script>
+const D = /*DATA*/null || {updated:"-", phases:[], steps:[], branches:[], groups:[], todo:[], chain:""};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sysClass = w => /윈사비스/.test(w) ? "sys-윈사비스" : /메일|네이트온/.test(w) ? "sys-메일" : /사이트|콘솔/.test(w) ? "sys-사이트" : /엑셀|지결/.test(w) ? "sys-엑셀" : "";
+const exTotal = D.steps.reduce((a, s) => a + s.ex.length, 0);
+$("#sub").textContent = `업무카드에서 자동으로 그림 · ${D.updated} · 단계 ${D.steps.length}개 · 단계에 붙은 예외 ${exTotal}개`;
+
+$("#lanes").innerHTML = D.phases.map(ph => {
+  const steps = D.steps.filter(s => s.phase === ph);
+  return `<div class="lane"><div class="lane-name">${esc(ph)}</div><div class="steps">${steps.map((s, i) => `
+    ${i ? '<div class="arrow">›</div>' : ""}
+    <article class="step ${s.approve && s.approve !== "-" ? "gate" : ""}">
+      <div class="step-head"><span class="num">${s.n}</span><h3>${esc(s.name)}</h3></div>
+      <div class="chips">${s.where.split(/\s*[\/,]\s*/).filter(Boolean).map(w => `<span class="chip ${sysClass(w)}">${esc(w)}</span>`).join("")}</div>
+      <div class="meta"><b>먼저:</b> ${esc(s.needs || "-")}${s.card ? ` · <b>카드:</b> ${esc(s.card)}` : ""}</div>
+      <div class="ai">${esc(s.ai)}</div>
+      ${s.approve && s.approve !== "-" ? `<div><span class="lock">승인</span> <span class="meta">${esc(s.approve)}</span></div>` : ""}
+      ${s.ex.length ? `<details><summary><span class="exn">예외 ${s.ex.length}</span></summary><ul class="exlist">${s.ex.map(e =>
+        `<li><span class="tag k-${e.kind}">${esc(e.kind === "단계" ? "공통" : e.kind)}</span>${e.kind !== "항공" ? `<b>${esc(e.who)}</b> ` : ""}${esc(e.text)}</li>`).join("")}</ul></details>` : ""}
+    </article>`).join("")}</div></div>`;
+}).join("");
+$("#chain").textContent = D.chain;
+$("#branches").innerHTML = D.branches.map(b => {
+  const [head, ...rest] = b.split(":");
+  return `<div class="branch"><b>${esc(head)}</b>${rest.length ? ": " + esc(rest.join(":")) : ""}</div>`;
+}).join("");
+
+const stepText = a => !a.length ? "-" : (a.length > 3 && a[a.length - 1] - a[0] === a.length - 1) ? `${a[0]}~${a[a.length - 1]}` : a.join("·");
+let cur = 0;
+function showGroup(i){
+  cur = i;
+  $("#tabs").innerHTML = D.groups.map((g, k) => `<button class="${k === i ? "on" : ""}" data-g="${k}">${esc(g.title)} ${g.items.length}</button>`).join("");
+  const g = D.groups[i];
+  if (!g){ $("#extable").innerHTML = ""; return; }
+  const first = g.kind === "나라" ? "나라 · 파트너" : g.kind === "선사" ? "대상" : g.kind === "항공" ? "" : "경우";
+  $("#extable").innerHTML = `<table><thead><tr><th>단계</th>${first ? `<th>${first}</th>` : ""}<th>이렇게 한다</th><th>출처</th></tr></thead><tbody>${g.items.map(it => `
+    <tr><td class="st">${stepText(it.steps)}</td>${first ? `<td><b>${esc(it.who)}</b>${it.partner && it.partner !== "-" ? `<div class="src">${esc(it.partner)}</div>` : ""}</td>` : ""}<td>${esc(it.text)}</td><td class="src">${esc(it.src)}</td></tr>`).join("")}</tbody></table>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-g]"); if (b) showGroup(+b.dataset.g); });
+showGroup(0);
+$("#todo").innerHTML = D.todo.length ? D.todo.map(t => `<li>${esc(t)}</li>`).join("") : "<li>없음</li>";
+</script>
+</body>
+</html>

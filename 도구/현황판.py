@@ -293,6 +293,14 @@ def build(example=False):
     os.makedirs(WORK, exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         f.write(html)
+    try:  # 프로세스 지도도 같이 갱신(업무카드가 바뀌었을 수 있음)
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("지도", os.path.join(ROOT, "도구", "프로세스지도.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        mod.build()
+    except Exception as e:
+        sys.stderr.write(f"프로세스 지도 갱신 실패: {e}\n")
     return out
 
 
