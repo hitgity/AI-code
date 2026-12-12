@@ -53,7 +53,7 @@ def now():
 
 
 def role_of(text):
-    """'worker', '실무', '도담'처럼 역할 이름·직원 이름이 든 글에서 역할을 찾는다."""
+    """'worker', '실무', '준용'처럼 역할 이름·직원 이름이 든 글에서 역할을 찾는다."""
     t = (text or "").lower()
     for role, people in PEOPLE.items():
         if any(p["이름"] and p["이름"] in (text or "") for p in people):
@@ -581,7 +581,7 @@ def staff_state(jobs, events):
 
 
 def person_slot(role, text):
-    """담당 칸에 한 사람 이름만 있으면 그 사람 자리 번호(예: 나래 → 1). 없거나 여럿이면 None."""
+    """담당 칸에 한 사람 이름만 있으면 그 사람 자리 번호(예: 도훈 → 1). 없거나 여럿이면 None."""
     hits = [i for i, p in enumerate(PEOPLE.get(role, [])) if p.get("이름") and p["이름"] in (text or "")]
     return hits[0] if len(hits) == 1 else None
 
@@ -605,6 +605,18 @@ def seat(role, items):
     return out
 
 
+def look_of(p):
+    """직원.json의 '모습'(머리색·머리·옷·옷색·소품)을 그림용으로. 없으면 None(기본 모습)."""
+    m = p.get("모습")
+    if not isinstance(m, dict) or not m:
+        return None
+    acc = m.get("소품") or []
+    if isinstance(acc, str):
+        acc = [a.strip() for a in acc.split(",") if a.strip()]
+    return {"hair": m.get("머리색", ""), "style": m.get("머리", ""), "top": m.get("옷", ""),
+            "topColor": m.get("옷색", ""), "acc": list(acc)}
+
+
 def people_view(staff):
     """현황판 위 직원 줄·사무실 그림에 쓰는 직원별 이름·직함·색·지금 하는 일."""
     out = []
@@ -617,7 +629,7 @@ def people_view(staff):
             if task and extra and i == len(people) - 1:
                 task = f"{task} 외 {extra}건"
             out.append({"role": role, "slot": i, "name": p.get("이름", role), "title": p.get("직함", ""),
-                        "job": p.get("역할", ""), "color": p.get("색", "#888"), "task": task})
+                        "job": p.get("역할", ""), "color": p.get("색", "#888"), "task": task, "look": look_of(p)})
     return out
 
 

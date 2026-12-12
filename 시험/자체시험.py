@@ -67,12 +67,14 @@ def test_board_and_case():
     check("현황판 예시 화면 생성", r.returncode == 0 and d and d["jobs"], r.stderr[-300:])
     hos = (d or {}).get("handoffs", [])
     kinds = {h["kind"] for h in hos}
-    check("현황판: 일 주고받기 계산(맡김·넘김·보고·승인 요청, 나래 → 지안 넘김)",
-          {"dispatch", "pass", "report", "approve"} <= kinds and any(h["kind"] == "pass" and h["fromName"] == "나래" and h["toName"] == "지안" for h in hos)
+    sj = json.load(open(os.path.join(ROOT, "직원.json"), encoding="utf-8"))
+    w2, rv, w1 = sj["worker"][1]["이름"], sj["reviewer"][0]["이름"], sj["worker"][0]["이름"]
+    check(f"현황판: 일 주고받기 계산(맡김·넘김·보고·승인 요청, {w2} → {rv} 넘김)",
+          {"dispatch", "pass", "report", "approve"} <= kinds and any(h["kind"] == "pass" and h["fromName"] == w2 and h["toName"] == rv for h in hos)
           and [h["ts"] for h in hos] == sorted(h["ts"] for h in hos), str([(h["kind"], h["fromName"], h["toName"]) for h in hos]))
     kim = next((c for c in (d or {}).get("cases", []) if c["title"].startswith("KIM")), {})
-    check("현황판: 건 카드에 관련 작업과 지금 하는 직원 이름이 붙음(GDANSK 메일 → 도담)",
-          any(j["who"] == ["도담"] for j in kim.get("jobs", [])), str(kim.get("jobs")))
+    check(f"현황판: 건 카드에 관련 작업과 지금 하는 직원 이름이 붙음(GDANSK 메일 → {w1})",
+          any(j["who"] == [w1] for j in kim.get("jobs", [])), str(kim.get("jobs")))
     os.makedirs(os.path.join(TMP, "건"), exist_ok=True)
     case = open(os.path.join(ROOT, "양식", "건_체크리스트.md"), encoding="utf-8").read()
     case = (case.replace("# 건: (화주 영문 이름) — (도착지)", "# 건: TEST SHIPPER — SINGAPORE")
