@@ -1,2 +1,25 @@
-# AI-code
-made in AI chat-gpt and we can change our source.
+# AI 사무팀 (회사 업무 전용)
+
+일을 맡기면 팀장(대화하는 Claude)이 자료정리·실무·검토 담당에게 나눠 맡깁니다. 직원들이 서로 검토하고 고친 뒤 완성본만 올리면, 대표는 확인하고 답만 하면 됩니다.
+
+## 쓰는 법
+- 클라우드(claude.ai): 대화에 이 저장소를 연결하고, 파일을 첨부해 일을 맡깁니다.
+- 내 PC(Claude Code): 이 저장소를 받은 폴더에서 Claude Code를 열고 일을 맡깁니다. 처음 한 번 `pip install openpyxl python-pptx python-docx pypdf`를 실행합니다.
+
+## 맡기는 말 예시
+- "이 수기 PL 양식에 넣어줘" + 수기 PL PDF, PL 엑셀 양식, 그날 작업일지
+- "이 보험 신청서 품목 검토해줘" + 신청서, 보험 안내문(약관)
+- "이 자료로 ○○ 가이드 만들어줘" + 받은 메일·자료
+- "○○ 부킹 메일 써줘" + 작업지시서, 포워더 운임 메일
+
+## 답하는 말
+- `승인` 또는 `ㄱㄱ`: 완료 처리
+- `수정: 고칠 내용`: 다시 다듬어서 올림
+- `반려: 이유`: 멈추고 이유 기록
+
+## 고객 파일
+`작업물/` 폴더와 엑셀·PDF·사진·워드·PPT 파일은 GitHub에 올라가지 않게 막아 두었습니다.
+
+## 만든 방식(참고한 GitHub 자료)
+- Claude Code 하위 에이전트(`.claude/agents/`): 직원마다 모델을 따로 정함(실무·자료정리는 Haiku, 검토는 Sonnet)
+- addyosmani/agent-skills의 orchestration patterns: 팀장은 따로 두지 않고 대화하는 Claude가 맡음, 직원끼리 직접 부르지 않음, 긴 자료는 따로 읽혀 필요한 부분만 받음, 작은 일은 팀 없이 바로 처리

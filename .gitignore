@@ -1,0 +1,26 @@
+# 고객 정보가 든 작업 파일은 GitHub에 올리지 않는다
+작업물/*
+!작업물/.gitkeep
+
+# 혹시 다른 곳에 둔 업무 파일도 막는다(양식을 올려야 하면 git add -f로 따로 올린다)
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+*.pdf
+*.pptx
+*.ppt
+*.docx
+*.doc
+*.hwp
+*.msg
+*.eml
+*.jpg
+*.jpeg
+*.png
+*.heic
+*.zip
+
+__pycache__/
+.DS_Store
+Thumbs.db
