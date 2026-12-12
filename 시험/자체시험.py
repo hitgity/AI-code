@@ -87,6 +87,11 @@ def test_board_and_case():
                 .replace("## 요청사항 (화주·파트너가 부탁한 것)\n", "## 요청사항 (화주·파트너가 부탁한 것)\n- 배송 전날 연락\n"))
     assert "- 피아노 있음" in case and "- 배송 전날 연락" in case and "도착 나라: 싱가포르" in case
     open(os.path.join(TMP, "건", "TEST.md"), "w", encoding="utf-8").write(case)
+    partner = case.replace("# 건: TEST SHIPPER — SINGAPORE", "# 건: TEST PARTNER — CHENNAI").replace(
+        "- 계약: (작업지시서 보고 하나만: 유니콘SA 계약(주체) DOOR/FULL UNPACKING / 파트너 노미 DOOR TO PORT SVC)",
+        "- 계약: 파트너 노미 DOOR TO PORT SVC")
+    assert "- 계약: 파트너 노미 DOOR TO PORT SVC" in partner
+    open(os.path.join(TMP, "건", "TEST2.md"), "w", encoding="utf-8").write(partner)
     r = run(["도구/현황판.py"])
     d = board_data(os.path.join(TMP, "현황판.html"))
     c = d["cases"][0] if d and d.get("cases") else {}
@@ -104,6 +109,13 @@ def test_board_and_case():
     check("현황판: 나라별 특이사항 자동 연결(동남아 12번은 붙고, 끝난 3번 부킹 것은 안 붙음)",
           any(n["who"] == "동남아" and 12 in n["steps"] for n in autos) and not any(3 in n["steps"] for n in autos),
           str([(n["who"], n["steps"]) for n in autos]))
+    p2 = d["cases"][1] if len(d.get("cases", [])) > 1 else {}
+    it2 = {i["n"]: i for i in p2.get("items", [])}
+    check("현황판: 파트너 노미 DOOR TO PORT 건은 그 체크리스트로(12번 DN·보험증권, 13번 선택이라 2/13)",
+          c.get("contract", "").startswith("유니콘SA") and p2.get("contract", "").startswith("파트너 노미")
+          and "DN" in it2.get(12, {}).get("name", "") and it2.get(13, {}).get("state") == "opt"
+          and p2.get("total") == 13 and any(n["kind"] == "계약" and 12 in n["steps"] for n in p2.get("autoNotes", [])),
+          str({k: p2.get(k) for k in ("contract", "total")}) + str({n: (it2.get(n, {}).get("short"), it2.get(n, {}).get("state")) for n in (12, 13)}))
     labels = " ".join(m["label"] for m in c.get("timeline", []))
     check("현황판: 일정 타임라인에 서류마감·ETD·최종BL이 날짜순으로", all(k in labels for k in ("서류마감", "ETD", "최종BL"))
           and [m["key"] for m in c["timeline"]] == sorted(m["key"] for m in c["timeline"]), labels)
@@ -118,8 +130,9 @@ def test_process_map():
         html = open(path, encoding="utf-8").read()
         m = re.search(r"const D = (\{.*?\}) \|\|", html, re.S)
         d = json.loads(m.group(1)) if m else None
-    check("프로세스 지도: 15개 업무와 특이사항 표를 읽어 그림",
-          d and len(d["steps"]) == 15 and len(d["groups"]) == 4 and sum(len(s["ex"]) for s in d["steps"]) > 0,
+    check("프로세스 지도: 15개 업무, 계약 종류 2개, 특이사항 표 5개를 읽어 그림",
+          d and len(d["steps"]) == 15 and len(d["groups"]) == 5 and sum(len(s["ex"]) for s in d["steps"]) > 0
+          and [c["name"] for c in d.get("contracts", [])] == ["유니콘SA 계약", "파트너 노미"],
           r.stdout + r.stderr[-300:])
     if d:
         gates = [s["n"] for s in d["steps"] if s["approve"] not in ("", "-")]

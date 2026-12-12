@@ -219,7 +219,7 @@
 </head>
 <body>
 <header>
-  <div class="brand">AI 사무팀 현황판<small>유니콘SA 아웃바운드 · 건별 체크리스트(DOOR/FULL UNPACKING)</small></div>
+  <div class="brand">AI 사무팀 현황판<small>유니콘SA 아웃바운드 · 건별 체크리스트(유니콘SA 계약 DOOR/FULL UNPACKING · 파트너 노미 DOOR TO PORT)</small></div>
   <div class="meta"><span id="meta"></span><br><a href="프로세스지도.html">업무 흐름 지도 보기 ›</a></div>
 </header>
 <section class="summary" id="summary"></section>
@@ -328,8 +328,8 @@ function caseCard(c, ci){
   const f = c.fields || {};
   const facts = [f["운송"], f["부킹 방식"], f["선사"] && !String(f["부킹 방식"] || "").includes(f["선사"]) ? f["선사"] : "", f["파트너사"], f["부킹번호"] ? "BKG " + f["부킹번호"] : ""].filter(Boolean);
   const s15 = (c.items || []).map(it => {
-    const cls = it.state === "done" ? "done" : it.state === "na" ? "na" : it.urg === "over" ? "over" : (it.urg === "today" || it.urg === "tomorrow") ? it.urg : it.state === "doing" ? "doing" : it.state === "hold" ? "hold" : "";
-    const tip = `${it.n}. ${it.name} — ${it.state === "done" ? "완료 " + (it.done || "") : it.state === "na" ? "해당없음" : (it.status + (it.due ? " · 마감 " + it.due : ""))}`;
+    const cls = it.state === "done" ? "done" : (it.state === "na" || it.state === "opt") ? "na" : it.urg === "over" ? "over" : (it.urg === "today" || it.urg === "tomorrow") ? it.urg : it.state === "doing" ? "doing" : it.state === "hold" ? "hold" : "";
+    const tip = `${it.n}. ${it.name} — ${it.state === "done" ? "완료 " + (it.done || "") : it.state === "na" ? "해당없음" : it.state === "opt" ? "선택(필수 아님)" : (it.status + (it.due ? " · 마감 " + it.due : ""))}`;
     return `<i class="${cls}" title="${esc(tip)}">${it.state === "done" ? "✓" : it.n}</i>`;
   }).join("");
   const runs = []; (c.items || []).forEach(it => { const l = runs[runs.length-1]; if (l && l.p === it.phase) l.n++; else runs.push({p: it.phase, n: 1}); });
@@ -348,7 +348,7 @@ function caseCard(c, ci){
     <div class="cc-head">
       <div class="ring" style="--p:${pct}"><b>${pct}%<small>${c.done}/${c.total}</small></b></div>
       <div class="cc-title"><h3>${esc(f["이름"] || c.title.split("—")[0])} <span class="dest">→ ${esc(c.dest || "")}${f["도착 나라"] ? " · " + esc(f["도착 나라"]) : ""}</span></h3>
-        <div class="facts">${facts.map(x => `<span>${esc(x)}</span>`).join("")}${c.over ? `<span style="background:var(--coral);color:#fff">마감 지남 ${c.over}</span>` : ""}</div></div>
+        <div class="facts">${c.contractName ? `<span style="background:${/노미/.test(c.contractName) ? "#fdf0d9;color:#8a540b" : "#e4f2ef;color:#1f8a7a"}">${esc(c.contractName)}</span>` : ""}${facts.map(x => `<span>${esc(x)}</span>`).join("")}${c.over ? `<span style="background:var(--coral);color:#fff">마감 지남 ${c.over}</span>` : ""}</div></div>
       <div class="cc-next">다음 할 일<b>${esc(c.next)}</b>${nextPill}<br><button class="linkbtn" data-case="${ci}">체크리스트 양식 보기 ›</button></div>
     </div>
     <div class="s15">${s15}</div><div class="s15-ph">${ph}</div>
@@ -415,6 +415,7 @@ let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(ren
 /* ---------- 건별 진행표(회사 체크리스트 15개 업무) ---------- */
 function cell(it){
   if (it.state === "na") return `<span class="c s-na">–</span>`;
+  if (it.state === "opt") return `<span class="c s-na" title="필수 아님">선택</span>`;
   const u = it.urg && URG[it.urg] ? ` u-${it.urg}` : "";
   if (it.state === "done") return `<span class="c s-done">✓<small>${esc(it.done || "")}</small></span>`;
   if (it.state === "doing") return `<span class="c s-doing${u}">진행<small>${esc(it.due || "")}</small></span>`;
@@ -431,12 +432,12 @@ function renderGrid(){
   if (!cases.length){ $("#gridBox").innerHTML = head + `<div class="empty">등록된 건이 없습니다.</div>`; return; }
   $("#gridBox").innerHTML = head + `<div class="grid-wrap"><table class="grid"><thead>${phaseRow()}<tr><th class="case">건 · 포장날짜</th>${flow.map(s =>
       `<th class="${s.gate ? "gate" : ""}" title="${esc(s.name)}${s.rule && s.rule !== "-" ? " · 마감: " + esc(s.rule) : ""}">${s.n}<br>${esc(s.short)}</th>`).join("")}</tr></thead>
-    <tbody>${cases.map((c, ci) => `<tr data-case="${ci}" class="${ci === sel ? "sel" : ""}"><td class="case"><b>${esc(c.title)}</b><small>포장 ${esc(c.fields["포장날짜"] || "-")} · 완료 ${c.done}/${c.total}${c.over ? ` · <span style="color:#b23c18;font-weight:800">지남 ${c.over}</span>` : ""}</small><div class="mini"><i style="width:${c.total ? Math.round(100*c.done/c.total) : 0}%"></i></div></td>${c.items.map(it => `<td>${cell(it)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
-    <div class="legend2"><span><span class="c s-done">✓</span> 완료(실행일자)</span><span><span class="c s-doing">진행</span> 하는 중</span><span><span class="c s-todo u-over">날짜</span> 마감 지남</span><span><span class="c s-todo u-today">날짜</span> 오늘·내일</span><span><span class="c s-na">–</span> 해당없음</span><span>자동 = 일정으로 계산한 마감 · 빨간 밑줄 = 대표 승인 업무</span></div>`;
+    <tbody>${cases.map((c, ci) => `<tr data-case="${ci}" class="${ci === sel ? "sel" : ""}"><td class="case"><b>${esc(c.title)}</b><small>${c.contractName ? esc(c.contractName) + " · " : ""}포장 ${esc(c.fields["포장날짜"] || "-")} · 완료 ${c.done}/${c.total}${c.over ? ` · <span style="color:#b23c18;font-weight:800">지남 ${c.over}</span>` : ""}</small><div class="mini"><i style="width:${c.total ? Math.round(100*c.done/c.total) : 0}%"></i></div></td>${c.items.map(it => `<td>${cell(it)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <div class="legend2"><span><span class="c s-done">✓</span> 완료(실행일자)</span><span><span class="c s-doing">진행</span> 하는 중</span><span><span class="c s-todo u-over">날짜</span> 마감 지남</span><span><span class="c s-todo u-today">날짜</span> 오늘·내일</span><span><span class="c s-na">–</span> 해당없음 · <span class="c s-na">선택</span> 필수 아님</span><span>자동 = 일정으로 계산한 마감 · 빨간 밑줄 = 대표 승인 업무</span></div>`;
 }
 
 /* ---------- 선택한 건: 체크리스트 양식 ---------- */
-const PILL = {done:["완료","s-done"], doing:["진행","s-doing"], todo:["예정","s-todo"], na:["해당없음","s-na"], hold:["보류","s-hold"]};
+const PILL = {done:["완료","s-done"], doing:["진행","s-doing"], todo:["예정","s-todo"], na:["해당없음","s-na"], hold:["보류","s-hold"], opt:["선택(필수 아님)","s-na"]};
 function renderForm(){
   const c = cases[sel];
   if (!c){ $("#formBox").innerHTML = `<h2>건 체크리스트</h2><div class="empty">건을 고르면 회사 체크리스트 양식으로 보입니다.</div>`; return; }
@@ -450,12 +451,12 @@ function renderForm(){
     return ph + `<tr><td class="num">${it.n}</td>
       <td>${esc(it.name)}${it.gate ? '<span class="tag gate">승인</span>' : ""}${it.ex ? `<a class="tag ex" href="프로세스지도.html" title="업무 흐름 지도에서 예외 보기">주의 ${it.ex}</a>` : ""}${it.memo ? `<div class="memo">${esc(it.memo)}</div>` : ""}</td>
       <td><span class="pill ${cls}">${label}</span>${it.state === "done" && it.done ? `<div class="auto m-only">${esc(it.done)}</div>` : ""}</td>
-      <td>${it.state === "na" ? "" : `<span class="pill ${u ? u : ""}" style="padding:0 6px">${esc(it.due || "")}</span>${it.auto && it.due ? ' <span class="auto">자동</span>' : ""}${u ? `<div class="auto" style="color:#b23c18">${URG[it.urg]}</div>` : ""}`}</td>
+      <td>${it.state === "na" || it.state === "opt" ? "" : `<span class="pill ${u ? u : ""}" style="padding:0 6px">${esc(it.due || "")}</span>${it.auto && it.due ? ' <span class="auto">자동</span>' : ""}${u ? `<div class="auto" style="color:#b23c18">${URG[it.urg]}</div>` : ""}`}</td>
       <td>${esc(it.done || "")}</td></tr>`;
   }).join("");
   $("#formBox").innerHTML = `<h2>건 체크리스트 <span class="sub">회사 양식 그대로 · 진행표나 카드에서 다른 건을 누르면 바뀜</span></h2>
     <div class="paper">
-      <div class="paper-head"><h3>유니콘SA 계약(주체) DOOR/FULL UNPACKING 건</h3>
+      <div class="paper-head"><h3>${esc(c.contract || "유니콘SA 계약(주체) DOOR/FULL UNPACKING 건")}</h3>
         <div class="nm">이름 <b>${esc(f["이름"] || c.title)}</b> · 포장날짜 <b>${esc(f["포장날짜"] || "-")}</b></div></div>
       <div class="facts" style="margin:8px 0">${["운송","부킹 방식","선사","파트너사","부킹번호","배 이름·항차"].filter(k => f[k]).map(k => `<span>${esc(k)}: ${esc(f[k])}</span>`).join("")}${(c.sched||[]).map(x => `<span>${esc(x)}</span>`).join("")}</div>
       <table class="form"><thead><tr><th></th><th>업무</th><th>진행유무</th><th>마감일자</th><th>실행일자</th></tr></thead><tbody>${rows}</tbody></table>

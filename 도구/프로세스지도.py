@@ -1,7 +1,7 @@
 """업무카드의 표를 읽어 '아웃바운드 프로세스 지도' HTML을 만든다. AI를 쓰지 않는다.
 카드를 고치면 이 스크립트를 다시 돌리기만 하면 지도도 맞춰진다(현황판을 만들 때 같이 돈다).
 
-읽는 것: 업무카드/아웃바운드_흐름.md(15개 업무 표, 갈래), 업무카드/특이사항.md(단계별·선사별·나라별·항공 표, 확인 필요)
+읽는 것: 업무카드/아웃바운드_흐름.md(15개 업무 표, 계약 종류·계약별 차이, 갈래), 업무카드/특이사항.md(단계별·계약별·선사별·나라별·항공 표, 확인 필요)
 쓰는 것: 작업물/프로세스지도.html
 사용: python 도구/프로세스지도.py
 현황판(도구/현황판.py)도 load_flow()로 같은 내용을 읽는다.
@@ -80,9 +80,28 @@ def load_flow():
     chain = next((clean(l.strip()[2:]) for l in section(flow, "순서는 건마다 다르다").splitlines()
                   if "Check BL" in l), "")
 
+    # 계약 종류(체크리스트가 계약마다 한 장): 번호·순서는 같고 다른 업무만 따로
+    contracts = []
+    h, rs = table(section(flow, "계약 종류"))
+    ci = {name: i for i, name in enumerate(h)}
+    for r in rs:
+        r = r + [""] * (len(h) - len(r))
+        g = lambda k: clean(r[ci[k]]) if k in ci else ""
+        if g("계약"):
+            contracts.append({"name": g("계약"), "title": g("체크리스트 제목") or g("계약"),
+                              "keys": [k.strip() for k in g("알아보는 말").split(",") if k.strip()], "diff": {}})
+    h, rs = table(section(flow, "계약별 업무 차이"))
+    di = {name: i for i, name in enumerate(h)}
+    for r in rs:
+        r = r + [""] * (len(h) - len(r))
+        g = lambda k: clean(r[di[k]]) if k in di else ""
+        c = next((c for c in contracts if c["name"] == g("계약")), None)
+        if c and g("#").isdigit():
+            c["diff"][int(g("#"))] = {"name": g("업무"), "short": g("약칭"), "optional": g("필수") == "선택", "ai": g("AI가 하는 일")}
+
     special = read("특이사항.md")
     groups = []
-    for title, kind in (("단계별 예외", "단계"), ("선사·포워더별", "선사"), ("나라별", "나라"), ("항공", "항공")):
+    for title, kind in (("단계별 예외", "단계"), ("계약별", "계약"), ("선사·포워더별", "선사"), ("나라별", "나라"), ("항공", "항공")):
         h, rs = table(section(special, title))
         if not h:
             continue
@@ -91,7 +110,7 @@ def load_flow():
         for r in rs:
             r = r + [""] * (len(h) - len(r))
             g = lambda k: clean(r[idx[k]]) if k in idx else ""
-            who = g("경우") if kind == "단계" else (g("나라") or g("대상") or "항공")
+            who = g("경우") if kind == "단계" else (g("나라") or g("대상") or g("계약") or "항공")
             item = {"kind": kind, "who": who, "partner": g("파트너"), "text": g("이렇게 한다") or g("특이사항"),
                     "src": g("출처"), "steps": step_numbers(g("단계"), last)}
             items.append(item)
@@ -100,7 +119,8 @@ def load_flow():
                     by_n[n]["ex"].append({"kind": kind, "who": who, "text": item["text"]})
         groups.append({"title": title, "kind": kind, "items": items})
     todo = [clean(l.strip()[2:]) for l in section(special, "확인 필요").splitlines() if l.strip().startswith("- ")]
-    return {"steps": steps, "phases": phases, "branches": branches, "groups": groups, "todo": todo, "chain": chain}
+    return {"steps": steps, "phases": phases, "branches": branches, "groups": groups, "todo": todo, "chain": chain,
+            "contracts": contracts}
 
 
 def build():

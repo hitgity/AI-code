@@ -47,7 +47,7 @@
   .exlist{margin:0;padding-left:16px;font-size:12.5px}
   .exlist li{margin:3px 0}
   .tag{font-size:10.5px;font-weight:800;padding:0 6px;border-radius:5px;margin-right:4px;background:#f1ece2;color:#6c5f49}
-  .tag.k-선사{background:#eceaf8;color:#4b47a0} .tag.k-나라{background:#e4f2ef;color:var(--teal)} .tag.k-항공{background:#fde5dc;color:#b23c18}
+  .tag.k-선사{background:#eceaf8;color:#4b47a0} .tag.k-나라{background:#e4f2ef;color:var(--teal)} .tag.k-항공{background:#fde5dc;color:#b23c18} .tag.k-계약{background:#fdf0d9;color:#9a5d0c}
   .chain{font-size:13.5px;color:var(--navy);font-weight:700;background:#eef3f6;border-radius:10px;padding:8px 12px}
   .branches{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
   .branch{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px}
@@ -111,7 +111,7 @@ function showGroup(i){
   $("#tabs").innerHTML = D.groups.map((g, k) => `<button class="${k === i ? "on" : ""}" data-g="${k}">${esc(g.title)} ${g.items.length}</button>`).join("");
   const g = D.groups[i];
   if (!g){ $("#extable").innerHTML = ""; return; }
-  const first = g.kind === "나라" ? "나라 · 파트너" : g.kind === "선사" ? "대상" : g.kind === "항공" ? "" : "경우";
+  const first = g.kind === "나라" ? "나라 · 파트너" : g.kind === "선사" ? "대상" : g.kind === "계약" ? "계약" : g.kind === "항공" ? "" : "경우";
   $("#extable").innerHTML = `<table><thead><tr><th>단계</th>${first ? `<th>${first}</th>` : ""}<th>이렇게 한다</th><th>출처</th></tr></thead><tbody>${g.items.map(it => `
     <tr><td class="st">${stepText(it.steps)}</td>${first ? `<td><b>${esc(it.who)}</b>${it.partner && it.partner !== "-" ? `<div class="src">${esc(it.partner)}</div>` : ""}</td>` : ""}<td>${esc(it.text)}</td><td class="src">${esc(it.src)}</td></tr>`).join("")}</tbody></table>`;
 }

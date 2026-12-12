@@ -142,7 +142,7 @@ def load_jobs():
 
 # ---------- 아웃바운드 건 (회사 체크리스트 15개 업무) ----------
 WEEK = "월화수목금토일"
-STATE = {"완료": "done", "진행": "doing", "예정": "todo", "": "todo", "해당없음": "na", "해당 없음": "na", "보류": "hold"}
+STATE = {"완료": "done", "진행": "doing", "예정": "todo", "": "todo", "해당없음": "na", "해당 없음": "na", "보류": "hold", "선택": "todo"}
 SCHED_KEYS = ("이사", "상차", "서류마감", "반입마감", "ETD", "ETA", "배송")
 CASE_TEMPLATE = os.path.join(ROOT, "양식", "건_체크리스트.md")
 FIELD_KEYS = ("이름", "포장날짜", "도착 나라", "계약", "운송", "부킹 방식", "선사", "파트너사", "부킹번호(BKG)", "배 이름·항차",
@@ -227,12 +227,12 @@ def day_state(d, today):
     return "past" if d < today else "today" if d == today else "future"
 
 
-def auto_notes(fields, items, flow):
+def auto_notes(fields, items, flow, contract=""):
     """업무카드 특이사항(나라별·선사별·항공) 중 이 건에 해당하고, 아직 안 끝난 업무에 걸린 것만."""
     country = fields.get("도착 나라", "")
     hay = " ".join(fields.get(k, "") for k in ("부킹 방식", "선사", "파트너사")).upper()
     air = "항공" in fields.get("운송", "")
-    pending = {i["n"]: i["short"] for i in items if i["state"] not in ("done", "na")}
+    pending = {i["n"]: i["short"] for i in items if i["state"] not in ("done", "na", "opt")}
     out = []
     for g in flow.get("groups", []):
         kind = g.get("kind")
@@ -240,7 +240,9 @@ def auto_notes(fields, items, flow):
             continue
         for it in g.get("items", []):
             who = it.get("who", "")
-            if kind == "나라":
+            if kind == "계약":
+                ok = bool(contract) and who == contract
+            elif kind == "나라":
                 ok = bool(country) and (who == country or country in REGIONS.get(who, ()))
             elif kind == "선사":
                 name = re.sub(r"\(.*?\)", "", who).strip().upper()
@@ -253,6 +255,16 @@ def auto_notes(fields, items, flow):
                             "step": " · ".join(f"{n} {pending[n]}" for n in steps[:2])})
     out.sort(key=lambda x: x["steps"][0])
     return out
+
+
+def pick_contract(value, flow):
+    """건의 '계약:' 칸 글로 체크리스트 종류를 고른다(흐름 카드 '계약 종류' 표의 알아보는 말). 안 맞으면 첫 줄."""
+    cs = flow.get("contracts") or []
+    v = (value or "").upper()
+    for c in cs:
+        if any(k.upper() in v for k in c.get("keys", []) if k):
+            return c
+    return cs[0] if cs else {"name": "", "title": "유니콘SA 계약(주체) DOOR/FULL UNPACKING 건", "diff": {}}
 
 
 RANK = {"over": 5, "today": 4, "tomorrow": 3, "soon": 2, "doing": 2, "future": 1, "": 1, "done": 0, "past": 0}
@@ -269,19 +281,25 @@ def compute_case(raw, flow, today):
                 if d:
                     sched[key] = (d, tm)
                 break
+    contract = pick_contract(f.get("계약", ""), flow)
     items = []
     for st in flow["steps"]:
+        diff = contract.get("diff", {}).get(st["n"]) or contract.get("diff", {}).get(str(st["n"])) or {}
+        if diff:
+            st = {**st, "name": diff.get("name") or st["name"], "short": diff.get("short") or st["short"]}
         it = raw["items"].get(st["n"], {})
         status = (it.get("status") or "").strip()
         state = STATE.get(status, "todo")
+        if diff.get("optional") and state == "todo":
+            state, status = "opt", "선택"
         d, tm = parse_date(it.get("due", ""), today)
         auto = False
-        if not d and state not in ("done", "na"):
+        if not d and state not in ("done", "na", "opt"):
             d, tm = rule_due(st.get("rule"), sched)
             auto = bool(d)
         done_d, done_tm = parse_date(it.get("done", ""), today)
         urg = ""
-        if d and state not in ("done", "na"):
+        if d and state not in ("done", "na", "opt"):
             diff = (d - today).days
             urg = "over" if diff < 0 else "today" if diff == 0 else "tomorrow" if diff == 1 else "soon" if diff <= 3 else ""
         items.append({"n": st["n"], "short": st["short"], "name": st["name"], "phase": st["phase"],
@@ -290,9 +308,9 @@ def compute_case(raw, flow, today):
                       "done": fmt(done_d, done_tm) or it.get("done", ""),
                       "memo": it.get("memo", ""), "gate": st.get("approve", "") not in ("", "-"), "ex": len(st.get("ex", []))})
     by_n = {i["n"]: i for i in items}
-    live = [i for i in items if i["state"] != "na"]
+    live = [i for i in items if i["state"] not in ("na", "opt")]
     nxt = next((i for i in items if i["state"] in ("todo", "doing", "hold")), None)
-    open_due = sorted([i for i in items if i["dueKey"] and i["state"] not in ("done", "na")], key=lambda i: i["dueKey"])
+    open_due = sorted([i for i in items if i["dueKey"] and i["state"] not in ("done", "na", "opt")], key=lambda i: i["dueKey"])
     pack_d, _ = parse_date(f.get("포장날짜", ""), today)
 
     # 일정 줄(이사·선박·BL·도착)을 날짜순으로: 타임라인
@@ -307,7 +325,7 @@ def compute_case(raw, flow, today):
             tl.append({"label": label, "key": d.isoformat(), "text": fmt(d, tm), "group": group, "state": day_state(d, today)})
     for n, label in ((9, "BL체크"), (12, "최종BL"), (13, "배송")):
         it = by_n.get(n)
-        if not it or it["state"] == "na" or (n == 13 and "배송" in sched):
+        if not it or it["state"] in ("na", "opt") or (n == 13 and "배송" in sched):
             continue
         done = it["state"] == "done"
         key = it["doneKey"] if done else it["dueKey"]
@@ -333,7 +351,7 @@ def compute_case(raw, flow, today):
 
     def task(n):
         it = by_n.get(n)
-        if not it or it["state"] == "na":
+        if not it or it["state"] in ("na", "opt"):
             return None
         return {"k": f"{n} {it['short']}", "v": it["done"] if it["state"] == "done" else it["due"],
                 "state": it["state"], "urg": it["urg"], "auto": it["auto"] and it["state"] != "done", "task": True}
@@ -347,6 +365,7 @@ def compute_case(raw, flow, today):
     bl += [t for t in (task(n) for n in (8, 9, 11, 12)) if t]
     title = raw["title"]
     return {"title": title, "file": raw.get("file", ""), "fields": f, "items": items,
+            "contract": contract.get("title", ""), "contractName": contract.get("name", ""),
             "dest": title.split("—", 1)[1].strip() if "—" in title else "",
             "done": sum(1 for i in live if i["state"] == "done"), "total": len(live),
             "next": f"{nxt['n']} {nxt['short']}" if nxt else "모두 완료",
@@ -357,7 +376,7 @@ def compute_case(raw, flow, today):
             "sched": [f"{k} {fmt(*sched[k])}" for k in ("이사", "서류마감", "ETD", "ETA") if k in sched],
             "timeline": list(merged.values()), "move": move, "ship": ship, "bl": bl,
             "checked": raw.get("checked", ""), "notes": raw.get("notes", []), "requests": raw.get("requests", []),
-            "autoNotes": auto_notes(f, items, flow), "jobs": []}
+            "autoNotes": auto_notes(f, items, flow, contract.get("name", "")), "jobs": []}
 
 
 def parse_case_file(path):
@@ -440,7 +459,7 @@ def sample_cases(flow, today):
     checked = f"{(today - dt.timedelta(days=1)).isoformat()} 17:20 · e-KMTC"
     raws = [
         {"title": "HONG GILDONG — MEXICO CITY",
-         "fields": {"이름": "HONG GILDONG", "포장날짜": s(-5), "도착 나라": "멕시코", "운송": "FCL 20FT", "부킹 방식": "선사 직접",
+         "fields": {"이름": "HONG GILDONG", "포장날짜": s(-5), "계약": "유니콘SA 계약(주체) DOOR/FULL UNPACKING", "도착 나라": "멕시코", "운송": "FCL 20FT", "부킹 방식": "선사 직접",
                     "선사": "HMM", "파트너사": "PANTRANS", "부킹번호": "예시-0001", "배 이름·항차": "예시호 012E",
                     "선적항 → 도착항": "부산 → 만사니요(MEXICO CITY)", "BL 종류": "SEA WAYBILL", "HBL / MBL": "예시 HBL-01 / HDMU예시0001"},
          "sched": {"이사(출고)일": s(-5), "상차": s(-5), "서류마감(DOC CLS)": s(-4, "10:00"), "반입마감(CGO CLS)": s(-3, "17:00"),
@@ -452,7 +471,7 @@ def sample_cases(flow, today):
                    7: done(-4), 8: done(-3), 9: done(-2), 10: {"status": "진행", "memo": "인보이스 출력, 지결 정리 중"},
                    14: {"status": "해당없음"}, 15: {"status": "진행", "memo": "PL 업로드 승인 대기"}}},
         {"title": "KIM CHEOLSU — GDANSK",
-         "fields": {"이름": "KIM CHEOLSU", "포장날짜": s(3), "도착 나라": "폴란드", "운송": "FCL 20FT", "부킹 방식": "포워더(예일)",
+         "fields": {"이름": "KIM CHEOLSU", "포장날짜": s(3), "계약": "유니콘SA 계약(주체) DOOR/FULL UNPACKING", "도착 나라": "폴란드", "운송": "FCL 20FT", "부킹 방식": "포워더(예일)",
                     "선사": "머스크", "파트너사": "(유럽 파트너)", "배 이름·항차": "예시호 2551W", "선적항 → 도착항": "부산 → 그단스크",
                     "BL 종류": "서렌더"},
          "sched": {"이사(출고)일": s(3), "상차": s(3), "서류마감(DOC CLS)": s(4, "10:00"), "반입마감(CGO CLS)": s(5, "12:00"),
@@ -463,7 +482,7 @@ def sample_cases(flow, today):
          "items": {1: done(-3), 2: {"status": "해당없음"}, 3: {"status": "진행", "memo": "부킹 확정 대기, 오더장 초안 있음"},
                    7: {"status": "진행", "memo": "보험 품목 검토 중"}}},
         {"title": "LEE YOUNGHEE — CHENNAI",
-         "fields": {"이름": "LEE YOUNGHEE", "포장날짜": s(-8), "도착 나라": "인도", "운송": "FCL 20FT", "부킹 방식": "포워더",
+         "fields": {"이름": "LEE YOUNGHEE", "포장날짜": s(-8), "계약": "파트너 노미 DOOR TO PORT SVC", "도착 나라": "인도", "운송": "FCL 20FT", "부킹 방식": "포워더",
                     "선사": "KMTC", "파트너사": "JOY LOGISTICS", "배 이름·항차": "예시호 0912S", "선적항 → 도착항": "부산 → 첸나이",
                     "BL 종류": "원본(OBL)"},
          "sched": {"이사(출고)일": s(-8), "상차": s(-8), "서류마감(DOC CLS)": s(-7, "10:00"), "반입마감(CGO CLS)": s(-6, "17:00"),
