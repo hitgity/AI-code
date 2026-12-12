@@ -221,7 +221,7 @@
 <body>
 <header>
   <div class="brand">AI 사무팀 현황판<small>유니콘SA 아웃바운드 · 건별 체크리스트(유니콘SA 계약 DOOR/FULL UNPACKING · 파트너 노미 DOOR TO PORT)</small></div>
-  <div class="meta"><span id="meta"></span><br><a href="프로세스지도.html" class="maplink">업무 흐름 지도 보기 ›</a></div>
+  <div class="meta"><span id="meta"></span><br><button type="button" class="maplink linkbtn" style="font-size:13px;margin:0">업무 흐름 지도 보기 ›</button></div>
 </header>
 <section class="summary" id="summary"></section>
 <main>
@@ -454,7 +454,7 @@ function renderForm(){
     const [label, cls] = PILL[it.state] || PILL.todo;
     const u = it.urg && URG[it.urg] && it.state !== "done" ? ` u-${it.urg}` : "";
     return ph + `<tr><td class="num">${it.n}</td>
-      <td>${esc(it.name)}${it.gate ? '<span class="tag gate">승인</span>' : ""}${it.ex ? `<a class="tag ex maplink" href="프로세스지도.html" title="업무 흐름 지도에서 예외 보기">주의 ${it.ex}</a>` : ""}${it.memo ? `<div class="memo">${esc(it.memo)}</div>` : ""}</td>
+      <td>${esc(it.name)}${it.gate ? '<span class="tag gate">승인</span>' : ""}${it.ex ? `<span class="tag ex maplink" role="button" tabindex="0" style="cursor:pointer" title="업무 흐름 지도에서 예외 보기">주의 ${it.ex}</span>` : ""}${it.memo ? `<div class="memo">${esc(it.memo)}</div>` : ""}</td>
       <td><span class="pill ${cls}">${label}</span>${it.state === "done" && it.done ? `<div class="auto m-only">${esc(it.done)}</div>` : ""}</td>
       <td>${it.state === "na" || it.state === "opt" ? "" : `<span class="pill ${u ? u : ""}" style="padding:0 6px">${esc(it.due || "")}</span>${it.auto && it.due ? ' <span class="auto">자동</span>' : ""}${u ? `<div class="auto" style="color:#b23c18">${URG[it.urg]}</div>` : ""}`}</td>
       <td>${esc(it.done || "")}</td></tr>`;
@@ -518,7 +518,8 @@ function openMap(scroll = true){
 $("#mapClose").addEventListener("click", () => { $("#mapBox").hidden = true; try { history.replaceState(null, "", location.pathname + location.search); } catch(err){} });
 if (MAP_HTML && location.hash === "#map") openMap(false);
 document.addEventListener("click", e => {
-  const ml = e.target.closest("a.maplink"); if (ml && MAP_HTML){ e.preventDefault(); return openMap(); }
+  const ml = e.target.closest(".maplink");
+  if (ml){ e.preventDefault(); if (MAP_HTML) return openMap(); location.href = "프로세스지도.html"; return; }
   const b = e.target.closest("[data-copy]"); if (b) return copy(b.dataset.copy);
   const g = e.target.closest("[data-go]"); if (g) return document.getElementById(g.dataset.go).scrollIntoView({behavior:"smooth", block:"start"});
   const r = e.target.closest("[data-case]"); if (r) return pick(+r.dataset.case);
