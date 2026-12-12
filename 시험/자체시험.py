@@ -64,6 +64,14 @@ def test_board_and_case():
     r = run(["도구/현황판.py", "--예시"])
     d = board_data(os.path.join(TMP, "현황판_예시.html"))
     check("현황판 예시 화면 생성", r.returncode == 0 and d and d["jobs"], r.stderr[-300:])
+    hos = (d or {}).get("handoffs", [])
+    kinds = {h["kind"] for h in hos}
+    check("현황판: 일 주고받기 계산(맡김·넘김·보고·승인 요청, 나래 → 지안 넘김)",
+          {"dispatch", "pass", "report", "approve"} <= kinds and any(h["kind"] == "pass" and h["fromName"] == "나래" and h["toName"] == "지안" for h in hos)
+          and [h["ts"] for h in hos] == sorted(h["ts"] for h in hos), str([(h["kind"], h["fromName"], h["toName"]) for h in hos]))
+    kim = next((c for c in (d or {}).get("cases", []) if c["title"].startswith("KIM")), {})
+    check("현황판: 건 카드에 관련 작업과 지금 하는 직원 이름이 붙음(GDANSK 메일 → 도담)",
+          any(j["who"] == ["도담"] for j in kim.get("jobs", [])), str(kim.get("jobs")))
     os.makedirs(os.path.join(TMP, "건"), exist_ok=True)
     case = open(os.path.join(ROOT, "양식", "건_체크리스트.md"), encoding="utf-8").read()
     case = (case.replace("# 건: (화주 영문 이름) — (도착지)", "# 건: TEST SHIPPER — SINGAPORE")
@@ -73,7 +81,11 @@ def test_board_and_case():
                 .replace("| 2 | 보관 후 부킹 | 예정 | | | |", "| 2 | 보관 후 부킹 | 해당없음 | | | |")
                 .replace("| 3 | 부킹 | 예정 | | | |", "| 3 | 부킹 | 완료 | | 12/9 | |")
                 .replace("| 서류마감(DOC CLS) | |", "| 서류마감(DOC CLS) | 2099-01-16 10:00 |")
-                .replace("| ETD | |", "| ETD | 2099-01-20 |"))
+                .replace("| ETD | |", "| ETD | 2099-01-20 |")
+                .replace("- 도착 나라: (예: 멕시코 — 적으면 업무카드의 나라별 특이사항이 현황판에 자동으로 붙음)", "- 도착 나라: 싱가포르")
+                .replace("## 특이사항 (이 건만의 것)\n", "## 특이사항 (이 건만의 것)\n- 피아노 있음\n")
+                .replace("## 요청사항 (화주·파트너가 부탁한 것)\n", "## 요청사항 (화주·파트너가 부탁한 것)\n- 배송 전날 연락\n"))
+    assert "- 피아노 있음" in case and "- 배송 전날 연락" in case and "도착 나라: 싱가포르" in case
     open(os.path.join(TMP, "건", "TEST.md"), "w", encoding="utf-8").write(case)
     r = run(["도구/현황판.py"])
     d = board_data(os.path.join(TMP, "현황판.html"))
@@ -85,6 +97,16 @@ def test_board_and_case():
           items.get(4, {}).get("auto") and "1/16" in items[4]["due"] and "1/21" in items.get(10, {}).get("due", "")
           and "10:00" in items[10]["due"] and "1/22" in items.get(12, {}).get("due", ""),
           str({k: (v["due"], v["auto"]) for k, v in items.items()})[:300])
+    autos = c.get("autoNotes", [])
+    check("현황판: 건의 특이사항·요청사항을 읽고, 양식 안내 문구(운송: FCL / LCL / … 항공)는 값으로 안 씀",
+          c.get("notes") == ["피아노 있음"] and c.get("requests") == ["배송 전날 연락"] and "운송" not in c.get("fields", {})
+          and not any(n["kind"] == "항공" for n in autos), str({k: c.get(k) for k in ("notes", "requests", "fields")})[:300])
+    check("현황판: 나라별 특이사항 자동 연결(동남아 12번은 붙고, 끝난 3번 부킹 것은 안 붙음)",
+          any(n["who"] == "동남아" and 12 in n["steps"] for n in autos) and not any(3 in n["steps"] for n in autos),
+          str([(n["who"], n["steps"]) for n in autos]))
+    labels = " ".join(m["label"] for m in c.get("timeline", []))
+    check("현황판: 일정 타임라인에 서류마감·ETD·최종BL이 날짜순으로", all(k in labels for k in ("서류마감", "ETD", "최종BL"))
+          and [m["key"] for m in c["timeline"]] == sorted(m["key"] for m in c["timeline"]), labels)
 
 
 def test_process_map():
